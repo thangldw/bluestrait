@@ -1,6 +1,6 @@
 # Blue Strait
 
-Blue Strait is a browser air-combat game built with React, Three.js, and Vite. Pick an F-35, J-35, Su-57 or KF-21 and shoot down waves of AI fighters over an island strait. It replaces the earlier three-lane runner; the repository keeps its original name, `neon-glider`.
+Blue Strait is a browser air-combat game built with React, Three.js, and Vite. Pick an F-35, J-35, Su-57 or KF-21 and shoot down waves of AI fighters over an island strait. It replaces the earlier three-lane runner (this repository was formerly `neon-glider`).
 
 Controls: the nose follows the mouse cursor (or `W` `A` `S` `D` / arrow keys). Guns fire on their own when a target is under the cross, or with a click / `Space`. Right-click or `E` fires a missile once the diamond locks. `Shift` is the afterburner, `V` switches between chase and cockpit view, `M` toggles sound. Reduced motion is available from the title screen. Desktop only: there is no touch layout yet.
 
@@ -25,7 +25,9 @@ npm run deploy
 
 `npm run deploy` runs the `predeploy` test/build gate and publishes `dist/client` to the `gh-pages` branch. Keep this deployment branch; it is not a stale feature branch. Verify the Pages build and the live game after publication. A dependency-only change can produce an identical artifact and therefore no new gh-pages commit.
 
-Live: <https://thangldw.github.io/neon-glider/>
+Live: <https://thangldw.github.io/bluestrait/>
+
+Design and module overview: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## License
 
