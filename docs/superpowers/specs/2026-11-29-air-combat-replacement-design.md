@@ -1,7 +1,7 @@
 # Air combat replacement — design
 
 Date: 2026-11-29
-Status: approved by the owner on 2026-11-30
+Status: approved by the owner on 2026-11-30; implemented and released
 Replaces: the three-lane runner specified in `2026-08-19-neon-glider-ux-redesign.md`
 
 ## Intent
