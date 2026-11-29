@@ -1,42 +1,41 @@
-import { Pause } from "@phosphor-icons/react";
+import { AIRCRAFT } from "../game/aircraft.js";
+import { CFG } from "../game/config.js";
 
-export function GameHud({ state, onPause }) {
-  if (["start", "gameover"].includes(state.phase)) return null;
+export function GameHud({ hud, toast, chase }) {
+  if (hud.phase !== "playing") return null;
+  const cleared = hud.waveSize ? (1 - hud.hostile / hud.waveSize) * 100 : 0;
+  const low = hud.hull < hud.hullMax * 0.35;
   return (
     <div className="game-hud">
-      <section className="hud-score" aria-label="Score">
+      <section className="chip hud-score" aria-label="Score">
         <span>SCORE</span>
-        <strong>{Math.round(state.score).toLocaleString()}</strong>
-        <span>MULTIPLIER · {state.combo} COMBO</span>
-        <b>×{state.multiplier.toFixed(1)}</b>
+        <strong>{hud.score.toLocaleString("en-US")}</strong>
       </section>
 
-      <section className="hud-distance" aria-label="Distance and gate">
-        <span>DISTANCE</span>
-        <strong>{Math.round(state.distance)}<small>m</small></strong>
-        <b>GATE {state.gate}</b>
-        <small className="speed-readout">SPEED {Math.round(state.speed)}</small>
+      <section className="chip hud-wave" aria-label="Wave">
+        <div className="row"><span>WAVE {Math.max(1, hud.wave)}</span><span>{hud.hostile} HOSTILE</span></div>
+        <div className="track"><i style={{ width: `${cleared}%` }} /></div>
       </section>
 
-      <section className="hud-energy" aria-label="Energy">
-        <span>ENERGY</span>
-        <div
-          className="energy-track"
-          role="progressbar"
-          aria-label="Energy"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow={Math.round(state.energy)}
-        >
-          <i style={{ width: `${state.energy}%` }} />
+      <section className="chip hud-kills" aria-label="Kills">
+        <span>KILLS</span>
+        <strong>{hud.kills}</strong>
+      </section>
+
+      {toast.text && <div className="event-toast" key={toast.at} role="status">{toast.text}</div>}
+
+      <section className={`chip hud-hull ${low ? "low" : ""}`} aria-label="Aircraft and hull">
+        <div className="row"><strong>{AIRCRAFT[hud.aircraftId].name}</strong><span>HULL {hud.hull}</span></div>
+        <div className="track" role="progressbar" aria-label="Hull" aria-valuemin="0" aria-valuemax={hud.hullMax} aria-valuenow={hud.hull}>
+          <i style={{ width: `${(hud.hull / hud.hullMax) * 100}%` }} />
         </div>
       </section>
 
-      {state.phase === "playing" && (
-        <button className="pause-button" onClick={onPause} aria-label="Pause">
-          <Pause weight="fill" />
-        </button>
-      )}
+      <section className="chip hud-arms" aria-label={`Missiles ${hud.missiles} of ${CFG.missiles}`}>
+        <span>MISSILES</span>
+        <div className="pips">{Array.from({ length: CFG.missiles }, (_, k) => <i key={k} className={k < hud.missiles ? "on" : ""} />)}</div>
+        <span className="view-hint">V · {chase ? "COCKPIT" : "CHASE"}</span>
+      </section>
     </div>
   );
 }

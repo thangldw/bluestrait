@@ -1,8 +1,8 @@
-# Neon Glider
+# Blue Strait
 
-Neon Glider is a three-lane browser endless runner built with React, Three.js, and Vite. Dodge neon blockers, collect energy, and pass gates as the tunnel accelerates.
+Blue Strait is a browser air-combat game built with React, Three.js, and Vite. Pick an F-35, J-35, Su-57 or KF-21 and shoot down waves of AI fighters over an island strait. It replaces the earlier three-lane runner; the repository keeps its original name, `neon-glider`.
 
-Controls: `A` / `D`, left/right arrows, pointer swipes, or touch swipes change lanes. `Esc` / `P` pauses. Reduced motion is available from the start screen.
+Controls: the nose follows the mouse cursor (or `W` `A` `S` `D` / arrow keys). Guns fire on their own when a target is under the cross, or with a click / `Space`. Right-click or `E` fires a missile once the diamond locks. `Shift` is the afterburner, `V` switches between chase and cockpit view, `M` toggles sound. Reduced motion is available from the title screen. Desktop only: there is no touch layout yet.
 
 ## Requirements
 

@@ -1,98 +1,158 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  INITIAL_ENERGY,
-  createGameState,
-  moveLane,
-  startRun,
-  stepGame,
-  togglePause,
-} from "../src/game/model.js";
+import { CFG } from "../src/game/config.js";
+import { AIRCRAFT } from "../src/game/aircraft.js";
+import { createGameState, startRun, stepGame, hostileCount } from "../src/game/model.js";
 
-test("lane movement clamps to the three legal lanes", () => {
-  let state = startRun(createGameState(7));
-  state = moveLane(state, -1);
-  state = moveLane(state, -1);
-  assert.equal(state.lane, -1);
-  state = moveLane(state, 1);
-  state = moveLane(state, 1);
-  state = moveLane(state, 1);
-  assert.equal(state.lane, 1);
+const idle = { ix: 0, iy: 0, fire: false, boost: false, missile: false };
+const DT = 1 / 60;
+// A run with the first wave removed, so a test can place its own targets.
+function emptyRun(aircraftId = 0) {
+  const s = startRun(createGameState(7), aircraftId); s.pause = 1e9; return s;
+}
+function placeAhead(s, dist, extra = {}) {
+  const p = s.player, e = s.enemies[0];
+  Object.assign(e, { alive: true, hp: CFG.enemy.hull, max: CFG.enemy.hull, ace: false, speed: 0, turn: 0, mode: "flank", modeT: 1e9, x: p.x + p.fx * dist, y: p.y + p.fy * dist, z: p.z + p.fz * dist, wx: 0, wy: p.y, wz: -1e6, fx: 0, fy: 0, fz: -1 }, extra);
+  return e;
+}
+const run = (s, input, seconds, each) => { const all = []; for (let i = 0; i < Math.round(seconds / DT); i++) { const ev = stepGame(s, input, DT).events; all.push(...ev); if (each) each(ev); } return all; };
+
+test("flight stays between the floor and the ceiling whatever the stick does", () => {
+  const down = emptyRun(); run(down, { ...idle, iy: 1 }, 30);
+  assert.ok(down.player.y >= CFG.minAltitude && down.player.y <= CFG.maxAltitude);
+  const up = emptyRun(); run(up, { ...idle, iy: -1 }, 30);
+  assert.ok(up.player.y >= CFG.minAltitude && up.player.y <= CFG.maxAltitude);
 });
 
-test("pause freezes distance, score, energy, and objects", () => {
-  const playing = startRun(createGameState(11));
-  const paused = togglePause(playing);
-  const result = stepGame(paused, 1000);
-  assert.deepEqual(result.state, paused);
-  assert.deepEqual(result.events, []);
+test("steering input outside [-1, 1] is clamped", () => {
+  const a = emptyRun(), b = emptyRun();
+  run(a, { ...idle, ix: 1 }, 1); run(b, { ...idle, ix: 50 }, 1);
+  assert.equal(a.player.yaw, b.player.yaw);
 });
 
-test("every blocker pattern preserves at least one open lane", () => {
-  let state = startRun(createGameState(19));
-  for (let i = 0; i < 200; i += 1) state = stepGame(state, 100).state;
-  const buckets = Map.groupBy(
-    state.objects.filter((object) => object.kind === "blocker"),
-    (object) => Math.round(object.z / 8),
-  );
-  for (const blockers of buckets.values()) {
-    assert.ok(new Set(blockers.map((object) => object.lane)).size <= 2);
+test("guns open up on their own only with a target under the cross and in range", () => {
+  const near = emptyRun(); placeAhead(near, 300);
+  assert.ok(run(near, idle, 0.5).some((e) => e.type === "gun"));
+  const far = emptyRun(); placeAhead(far, CFG.gunRange + 150);
+  assert.ok(!run(far, idle, 0.3).some((e) => e.type === "gun"));
+  const none = emptyRun();
+  assert.ok(!run(none, idle, 0.5).some((e) => e.type === "gun"));
+});
+
+test("a held trigger fires with no target", () => {
+  const s = emptyRun();
+  assert.ok(run(s, { ...idle, fire: true }, 0.3).some((e) => e.type === "gun"));
+});
+
+test("lock completes after the lock time and not before", () => {
+  const s = emptyRun(); placeAhead(s, 700, { hp: 1e6, max: 1e6 });
+  assert.ok(!run(s, idle, CFG.lockTime - 0.1).some((e) => e.type === "locked"));
+  assert.ok(run(s, idle, 0.2).some((e) => e.type === "locked"));
+});
+
+test("a missile fired at a lock reaches and damages its target", () => {
+  const s = emptyRun(); const e = placeAhead(s, 700, { hp: 1e6, max: 1e6 });
+  run(s, idle, CFG.lockTime + 0.1);
+  const before = e.hp;
+  assert.ok(stepGame(s, { ...idle, missile: true }, DT).events.some((x) => x.type === "missile"));
+  assert.equal(s.player.missiles, CFG.missiles - 1);
+  s.player.missiles = 0;   // so only the missile, not a second launch, can account for the damage
+  run(s, { ...idle, ix: 0 }, 5);
+  assert.ok(before - e.hp >= CFG.missileDamage);
+});
+
+test("a missile with no lock, or none left, is refused", () => {
+  const s = emptyRun();
+  assert.deepEqual(stepGame(s, { ...idle, missile: true }, DT).events.map((e) => e.type), ["noLock"]);
+  const t = emptyRun(); placeAhead(t, 700, { hp: 1e6, max: 1e6 }); run(t, idle, CFG.lockTime + 0.1); t.player.missiles = 0;
+  assert.ok(stepGame(t, { ...idle, missile: true }, DT).events.some((e) => e.type === "noLock"));
+});
+
+test("a missile whose target dies in flight flies on and expires", () => {
+  const s = emptyRun(); const e = placeAhead(s, 800, { hp: 1e6, max: 1e6 });
+  run(s, idle, CFG.lockTime + 0.1); stepGame(s, { ...idle, missile: true }, DT);
+  e.alive = false;
+  const ev = run(s, idle, CFG.missileLife + 0.5);
+  assert.ok(ev.some((x) => x.type === "missileEnd"));
+  assert.ok(!ev.some((x) => x.type === "hurt"));
+  assert.ok(s.missiles.every((m) => !m.alive));
+});
+
+test("the hull repairs after a quiet spell and never above its maximum", () => {
+  const s = emptyRun(); s.player.hull = 50; s.player.hurtT = 0;
+  run(s, idle, CFG.repairDelay - 0.5); assert.equal(s.player.hull, 50);
+  run(s, idle, 1.5); assert.ok(s.player.hull > 50 && s.player.hull < 50 + CFG.repairRate * 1.2);
+  run(s, idle, 60); assert.equal(s.player.hull, AIRCRAFT[0].stats.hull);
+});
+
+test("wave n has min(10, n + 1) enemies with floor((n - 1) / 2) aces", () => {
+  const s = startRun(createGameState(3));
+  for (let n = 1; n <= 12; n++) {
+    s.pause = 0.001; const ev = stepGame(s, idle, DT).events;
+    assert.ok(ev.some((e) => e.type === "wave" && e.wave === n));
+    assert.equal(hostileCount(s), Math.min(10, n + 1));
+    assert.equal(s.enemies.filter((e) => e.alive && e.ace).length, Math.min(Math.min(10, n + 1), Math.floor((n - 1) / 2)));
+    for (const e of s.enemies) e.alive = false;
   }
 });
 
-test("pickup rewards energy and multiplier while blocker hits reset multiplier", () => {
-  const base = startRun(createGameState(23));
-  const pickupState = {
-    ...base,
-    energy: 60,
-    objects: [{ id: 1, kind: "pickup", lane: 0, z: 1, resolved: false }],
-  };
-  const collected = stepGame(pickupState, 16);
-  assert.ok(collected.state.energy > 60);
-  assert.ok(collected.state.multiplier > 1);
-  assert.deepEqual(collected.events, ["collect"]);
-
-  const hitState = {
-    ...collected.state,
-    objects: [{ id: 2, kind: "blocker", lane: 0, z: 1, resolved: false }],
-  };
-  const hit = stepGame(hitState, 16);
-  assert.equal(hit.state.multiplier, 1);
-  assert.ok(hit.state.energy < INITIAL_ENERGY);
-  assert.deepEqual(hit.events, ["hit"]);
+test("kills score by type, weapon and streak", () => {
+  const s = emptyRun(); placeAhead(s, 200, { hp: 1 });
+  run(s, idle, 1.5);
+  assert.equal(s.kills, 1); assert.equal(s.score, CFG.killScore + CFG.gunBonus);
+  placeAhead(s, 200, { hp: 1, ace: true });
+  run(s, idle, 1.5);
+  assert.equal(s.score, CFG.killScore + CFG.gunBonus + (CFG.aceScore + CFG.gunBonus) * (1 + CFG.streakStep));
 });
 
-test("speed increases with distance but never exceeds the cap", () => {
-  let state = startRun(createGameState(29));
-  for (let i = 0; i < 600; i += 1) state = stepGame(state, 100).state;
-  assert.ok(state.speed > 30);
-  assert.ok(state.speed <= 54);
+test("clearing a wave repairs the hull, refills missiles and brings the next wave", () => {
+  const s = startRun(createGameState(11)); s.pause = 0.001; stepGame(s, idle, DT);
+  s.player.hull = 40; s.player.missiles = 0; s.player.hurtT = -1e9;
+  for (const e of s.enemies) if (e.alive) { e.hp = 0.5; e.x = s.player.x + s.player.fx * 150; e.y = s.player.y; e.z = s.player.z + s.player.fz * 150; e.speed = 0; e.turn = 0; }
+  const ev = run(s, idle, 4 + CFG.waveDelay);
+  assert.ok(ev.some((e) => e.type === "clear"));
+  assert.equal(s.wave, 2); assert.equal(s.player.missiles, CFG.missiles); assert.ok(s.player.hull >= 40 + CFG.waveRepair - 15);
 });
 
-test("boost consumes charge, increases speed, and regenerates after release", () => {
-  let state = { ...startRun(createGameState(1)), boosting: true };
-  state = stepGame(state, 50).state;
-  assert.ok(state.speed > 40);
-  assert.ok(state.boost < 100);
-  const charge = state.boost;
-  state = stepGame({ ...state, boosting: false }, 50).state;
-  assert.ok(state.boost > charge);
-  const exhausted = stepGame({ ...state, boosting: true, boost: 0.1 }, 50).state;
-  assert.equal(exhausted.boost, 0);
-  assert.equal(exhausted.boosting, false);
+test("at most one enemy attacks at a time", () => {
+  const s = startRun(createGameState(5)); s.wave = 6; s.pause = 0.001;
+  run(s, idle, 20, () => { s.player.hull = 100; assert.ok(s.enemies.filter((e) => e.alive && e.mode === "attack").length <= CFG.maxAttackers); });
 });
 
-test("close-call reward requires a recent lane change and resolves once", () => {
-  const base = { ...startRun(createGameState(1)), objects: [{ id: 1, kind: "blocker", lane: 0, z: 1, resolved: false }] };
-  assert.equal(stepGame({ ...base, lane: 1 }, 16).state.nearMisses, 0);
-  const result = stepGame(moveLane(base, 1), 16);
-  assert.equal(result.state.nearMisses, 1);
-  assert.equal(result.state.combo, 1);
-  assert.equal(stepGame(result.state, 16).state.nearMisses, 1);
+test("hostile shots that connect wear the hull down, mark where they came from, and end the run", () => {
+  const s = emptyRun(), p = s.player, ev = [];
+  for (let i = 0; i < 200 && s.phase === "playing"; i++) {
+    Object.assign(s.bullets[0], { alive: true, hostile: true, life: 1, x: p.x + p.fx, y: p.y, z: p.z + p.fz, vx: 0, vy: 0, vz: 300 });   // from dead ahead
+    ev.push(...stepGame(s, idle, DT).events);
+  }
+  assert.equal(s.phase, "over"); assert.equal(p.hull, 0);
+  assert.equal(ev.filter((e) => e.type === "hurt").length, Math.ceil(AIRCRAFT[0].stats.hull / CFG.enemyDamage));
+  assert.ok(ev.some((e) => e.type === "over"));
+  assert.ok(Math.abs(p.dmgAngle) < 0.3, "a shot from ahead is reported as coming from ahead");
 });
 
-test("paused boost does not consume charge and restart clears run statistics", () => {
-  const state = { ...startRun(createGameState(2)), boosting: true, combo: 7, bestCombo: 9 };
-  assert.equal(stepGame(togglePause(state), 50).state.boost, 100);
-  assert.equal(startRun(state).bestCombo, 0);
+test("equal seeds give equal runs", () => {
+  const play = (seed) => { const s = startRun(createGameState(seed)); for (let i = 0; i < 600; i++) stepGame(s, { ...idle, ix: Math.sin(i / 30) }, DT); return JSON.stringify([s.player, s.enemies, s.score]); };
+  assert.equal(play(42), play(42)); assert.notEqual(play(42), play(43));
+});
+
+test("a very long frame neither throws nor lets shots skip a target", () => {
+  const s = emptyRun(); const e = placeAhead(s, 300, { hp: 1e6, max: 1e6 });
+  assert.doesNotThrow(() => stepGame(s, idle, 1));
+  assert.ok(e.hp < 1e6);
+  assert.ok(Math.abs(s.t - 1) < 1e-6);
+});
+
+test("a new run after being shot down starts clean with the chosen aircraft", () => {
+  const s = startRun(createGameState(2), 0); s.pause = 0.001; run(s, { ...idle, fire: true }, 2);
+  s.phase = "over"; s.score = 999; s.kills = 4;
+  startRun(s, 3);
+  assert.equal(s.phase, "playing"); assert.equal(s.score, 0); assert.equal(s.kills, 0); assert.equal(s.wave, 0);
+  assert.equal(s.player.hull, AIRCRAFT[3].stats.hull); assert.equal(s.player.missiles, CFG.missiles);
+  assert.ok(s.bullets.every((b) => !b.alive) && s.enemies.every((e) => !e.alive));
+});
+
+test("the title screen flies itself and cannot be lost", () => {
+  const s = createGameState(1); const ev = run(s, { ...idle, fire: true, missile: true }, 10);
+  assert.equal(s.phase, "title"); assert.ok(!ev.some((e) => ["gun", "hurt", "over", "wave"].includes(e.type)));
 });

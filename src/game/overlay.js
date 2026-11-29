@@ -1,0 +1,95 @@
+import { CFG } from "./config.js";
+import { AIRCRAFT } from "./aircraft.js";
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const HUD = "90,255,170", FONT = '"Barlow Condensed", sans-serif';
+
+// Helmet symbology, target markers, the radar scope and (in cockpit view) the canopy, drawn on a 2D canvas over the scene.
+// `proj.point(x, y, z)` and `proj.dir(dx, dy, dz)` return CSS-pixel screen positions from the renderer.
+export function drawOverlay(g, size, state, view, proj, pointer) {
+  const dp = size.dpr, W = size.width * dp, H = size.height * dp, cx = W / 2, cy = H / 2;
+  g.clearRect(0, 0, W, H);
+  if (state.phase === "title") return;
+  const p = state.player, playing = state.phase === "playing";
+  const at = (s) => ({ x: s.x * dp, y: s.y * dp, on: s.on, cx: s.cx, cy: s.cy });
+  const text = (px, weight = 600) => { g.font = `${weight} ${px * dp}px ${FONT}`; };
+  g.lineWidth = 1.5 * dp; g.textAlign = "center"; g.textBaseline = "middle"; text(13);
+  g.shadowColor = "rgba(0,12,10,.85)"; g.shadowBlur = 4 * dp;   // dark edge so the symbology reads against bright sky
+  if (playing) {
+    // pitch ladder: lines of constant elevation ahead of the nose, so they tilt and slide exactly as the horizon does
+    g.strokeStyle = `rgba(${HUD},.75)`; g.fillStyle = `rgba(${HUD},.9)`;
+    const dirAt = (yaw, el) => at(proj.dir(Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)));
+    for (let a = -60; a <= 60; a += 10) {
+      const el = a * Math.PI / 180, wide = a === 0 ? 0.2 : 0.075, gap = a === 0 ? 0.05 : 0.028;
+      const p1 = dirAt(p.yaw - wide, el), p2 = dirAt(p.yaw - gap, el), p3 = dirAt(p.yaw + gap, el), p4 = dirAt(p.yaw + wide, el);
+      if (!(p2.on || p3.on) || Math.hypot(p2.x - cx, p2.y - cy) > H * 0.34) continue;
+      g.setLineDash(a < 0 ? [6 * dp, 5 * dp] : []); g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.moveTo(p3.x, p3.y); g.lineTo(p4.x, p4.y); g.stroke();
+      if (a !== 0) g.fillText(String(Math.abs(a)), p1.x - (p2.x - p1.x) * 0.35, p1.y - (p2.y - p1.y) * 0.35);
+    }
+    g.setLineDash([]);
+    const bs = view.chase ? at(proj.point(p.x + p.fx * 600, p.y + p.fy * 600, p.z + p.fz * 600)) : { x: cx, y: cy };   // where the guns point
+    g.strokeStyle = `rgba(${HUD},.95)`; g.beginPath(); g.arc(bs.x, bs.y, 3 * dp, 0, 6.3);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) { g.moveTo(bs.x + dx * 9 * dp, bs.y + dy * 9 * dp); g.lineTo(bs.x + dx * 22 * dp, bs.y + dy * 22 * dp); }
+    g.stroke();
+    // heading tape
+    const hdg = ((p.yaw * 180 / Math.PI) % 360 + 360) % 360, ty = H * 0.15, ppd = 7 * dp;
+    for (let k = Math.ceil((hdg - 32) / 10) * 10; k <= hdg + 32; k += 10) { const x = cx + (k - hdg) * ppd; g.beginPath(); g.moveTo(x, ty); g.lineTo(x, ty + 7 * dp); g.stroke(); g.fillText(String(((k % 360) + 360) % 360).padStart(3, "0"), x, ty - 10 * dp); }
+    g.beginPath(); g.moveTo(cx, ty + 16 * dp); g.lineTo(cx - 5 * dp, ty + 24 * dp); g.lineTo(cx + 5 * dp, ty + 24 * dp); g.closePath(); g.stroke();
+    // speed and height
+    const box = (x, label, value, hot) => { g.strokeStyle = g.fillStyle = `rgba(${hot ? "255,209,102" : HUD},.92)`; g.strokeRect(x - 38 * dp, cy - 14 * dp, 76 * dp, 28 * dp); text(17, 700); g.fillText(value, x, cy + dp); text(11); g.fillText(label, x, cy - 24 * dp); text(13); };
+    box(cx - Math.min(W * 0.3, 330 * dp), view.boost ? "KT · BURNER" : "KT", String(Math.round(p.speed * 4.6)), view.boost);
+    box(cx + Math.min(W * 0.3, 330 * dp), "FT", String(Math.round(p.y * 3.2) * 10), p.y < CFG.minAltitude + 30);
+    // bandits
+    let onTail = false;
+    state.enemies.forEach((e, i) => {
+      if (!e.alive) return;
+      const s = at(proj.point(e.x, e.y, e.z)), dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, dist = Math.hypot(dx, dy, dz) || 1, hot = e.mode === "attack", col = hot ? "255,77,109" : "255,150,90";
+      if (hot && dist < 420 && (p.fx * dx + p.fy * dy + p.fz * dz) / dist < -0.2) onTail = true;
+      if (s.on) {
+        const b = clamp(2400 / dist, 12, 46) * dp; g.strokeStyle = `rgba(${col},.95)`; g.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + sx * b, s.y + sy * (b - 7 * dp)); g.lineTo(s.x + sx * b, s.y + sy * b); g.lineTo(s.x + sx * (b - 7 * dp), s.y + sy * b); }
+        g.stroke(); g.fillStyle = `rgba(${col},.9)`; g.fillRect(s.x - b, s.y + b + 4 * dp, 2 * b * Math.max(0, e.hp / e.max), 2.5 * dp);
+        g.fillText(`${AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}`, s.x, s.y - b - 10 * dp);
+        if (i === p.lock) {
+          const k = p.lockT / CFG.lockTime, locked = k >= 1, d = (b + 9 * dp) * (locked ? 1 : 1.9 - k * 0.9);
+          g.strokeStyle = locked ? "rgba(255,209,102,1)" : "rgba(255,209,102,.6)"; g.lineWidth = (locked ? 2.6 : 1.5) * dp;
+          g.beginPath(); g.moveTo(s.x, s.y - d); g.lineTo(s.x + d, s.y); g.lineTo(s.x, s.y + d); g.lineTo(s.x - d, s.y); g.closePath(); g.stroke(); g.lineWidth = 1.5 * dp;
+          if (locked) { g.fillStyle = "rgba(255,209,102,1)"; g.fillText(p.missiles > 0 ? "LOCK · FIRE" : "NO MISSILE", s.x, s.y + d + 14 * dp); }
+          if (dist < CFG.gunRange) { const t = dist / CFG.bulletSpeed, l = at(proj.point(e.x + e.fx * e.speed * t, e.y + e.fy * e.speed * t, e.z + e.fz * e.speed * t)); g.strokeStyle = `rgba(${HUD},.95)`; g.beginPath(); g.arc(l.x, l.y, 6 * dp, 0, 6.3); g.moveTo(l.x, l.y); g.lineTo(s.x, s.y); g.stroke(); }
+        }
+      } else {   // arrow on the rim of the screen, pointing at a bandit you can't see
+        const a = Math.atan2(-s.cy, s.cx), R = Math.min(W, H) * 0.4, x = cx + Math.cos(a) * R * (W / H > 1 ? 1.4 : 1), y = cy + Math.sin(a) * R;
+        g.save(); g.translate(clamp(x, 40 * dp, W - 40 * dp), clamp(y, 70 * dp, H * 0.8)); g.rotate(a); g.fillStyle = `rgba(${col},${hot ? 1 : 0.75})`;
+        g.beginPath(); g.moveTo(15 * dp, 0); g.lineTo(-9 * dp, 10 * dp); g.lineTo(-3 * dp, 0); g.lineTo(-9 * dp, -10 * dp); g.closePath(); g.fill(); g.restore();
+      }
+    });
+    // warnings
+    text(20, 700);
+    if (p.y < CFG.minAltitude + 30 && p.pitch < -0.05) { g.fillStyle = "rgba(255,77,109,1)"; g.fillText("PULL UP", cx, cy + H * 0.16); }
+    else if (onTail && Math.floor(state.t * 4) % 2) { g.fillStyle = "rgba(255,77,109,1)"; g.fillText("BANDIT ON YOUR SIX", cx, cy + H * 0.16); }
+    if (p.dmgT < 1) { g.strokeStyle = `rgba(255,77,109,${1 - p.dmgT})`; g.lineWidth = 6 * dp; g.beginPath(); g.arc(cx, cy, H * 0.3, p.dmgAngle - Math.PI / 2 - 0.35, p.dmgAngle - Math.PI / 2 + 0.35); g.stroke(); g.lineWidth = 1.5 * dp; }
+    // where you are asking the nose to go
+    if (pointer) { g.strokeStyle = "rgba(242,246,250,.5)"; g.beginPath(); g.arc(pointer.x * dp, pointer.y * dp, 9 * dp, 0, 6.3); g.moveTo(cx, cy); g.lineTo(pointer.x * dp, pointer.y * dp); g.stroke(); }
+  }
+  g.shadowBlur = 0;
+  if (!view.chase) {   // canopy: bow frame overhead, glareshield below
+    const gs = H * 0.845;
+    g.strokeStyle = "rgba(6,10,16,.82)"; g.lineWidth = 16 * dp; g.beginPath(); g.moveTo(-10, H * 0.62); g.quadraticCurveTo(W * 0.1, H * 0.02, cx, -H * 0.02); g.quadraticCurveTo(W * 0.9, H * 0.02, W + 10, H * 0.62); g.stroke();
+    const grad = g.createLinearGradient(0, gs - 20 * dp, 0, H); grad.addColorStop(0, "rgba(13,20,30,.96)"); grad.addColorStop(1, "rgba(4,7,11,1)");
+    const shield = () => { g.moveTo(0, H * 0.93); g.quadraticCurveTo(W * 0.16, gs + 6 * dp, W * 0.33, gs); g.quadraticCurveTo(cx, gs - 26 * dp, W * 0.67, gs); g.quadraticCurveTo(W * 0.84, gs + 6 * dp, W, H * 0.93); };
+    g.fillStyle = grad; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.93); shield(); g.lineTo(W, H); g.closePath(); g.fill();
+    g.strokeStyle = "rgba(150,190,220,.3)"; g.lineWidth = 1.5 * dp; g.beginPath(); shield(); g.stroke();
+  }
+  // scope, nose up
+  const rr = Math.min(H * 0.064, 62 * dp), rx = cx, ry = H - rr - 10 * dp;
+  g.lineWidth = 1.5 * dp; g.fillStyle = "rgba(4,16,22,.92)"; g.beginPath(); g.arc(rx, ry, rr + 6 * dp, 0, 6.3); g.fill();
+  g.strokeStyle = "rgba(56,225,255,.55)"; g.beginPath(); g.arc(rx, ry, rr + 6 * dp, 0, 6.3); g.stroke();
+  g.strokeStyle = "rgba(56,225,255,.22)"; g.beginPath(); g.arc(rx, ry, rr, 0, 6.3); g.moveTo(rx + rr * 0.5, ry); g.arc(rx, ry, rr * 0.5, 0, 6.3); g.moveTo(rx, ry - rr); g.lineTo(rx, ry + rr); g.moveTo(rx - rr, ry); g.lineTo(rx + rr, ry); g.stroke();
+  g.fillStyle = "rgba(56,225,255,1)"; g.beginPath(); g.moveTo(rx, ry - 6 * dp); g.lineTo(rx + 4 * dp, ry + 4 * dp); g.lineTo(rx - 4 * dp, ry + 4 * dp); g.fill();
+  const cyw = Math.cos(p.yaw), syw = Math.sin(p.yaw);
+  for (const e of state.enemies) {
+    if (!e.alive) continue;
+    const dx = e.x - p.x, dz = e.z - p.z, lx = dx * cyw + dz * syw, lz = -dx * syw + dz * cyw, l = Math.hypot(lx, lz) || 1, k = Math.min(1, 1000 / l) / 1000 * rr;
+    g.fillStyle = e.mode === "attack" ? "rgba(255,77,109,1)" : "rgba(255,150,90,1)"; g.beginPath(); g.arc(rx + lx * k, ry + lz * k, 3.2 * dp, 0, 6.3); g.fill();
+  }
+}
