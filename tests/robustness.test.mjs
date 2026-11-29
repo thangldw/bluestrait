@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readStore, writeStore } from "../src/storage.js";
-import { shouldIgnoreKey } from "../src/input.js";
-import { shouldPublish } from "../src/game/publish.js";
-import { createGameState, startRun, stepGame } from "../src/game/model.js";
+import { shouldIgnoreKey, steerFromPointer } from "../src/input.js";
+import { shouldPublish, snapshot } from "../src/game/publish.js";
+import { createGameState, startRun } from "../src/game/model.js";
+import { createFlightAudio } from "../src/game/audio.js";
 
 const target = (matches) => ({ closest: (selector) => (selector.split(",").map((x) => x.trim()).some((x) => matches.includes(x)) ? {} : null) });
 
@@ -32,7 +33,7 @@ test("storage helpers read and write through localStorage when available", () =>
   } finally { delete globalThis.localStorage; }
 });
 
-test("a focused button still lets lane keys through but keeps Enter and Space", () => {
+test("a focused button still lets flight keys through but keeps Enter and Space", () => {
   const button = target(["button"]);
   assert.equal(shouldIgnoreKey({ target: button, key: "ArrowLeft", code: "ArrowLeft" }), false);
   assert.equal(shouldIgnoreKey({ target: button, key: "a", code: "KeyA" }), false);
@@ -42,44 +43,30 @@ test("a focused button still lets lane keys through but keeps Enter and Space", 
   assert.equal(shouldIgnoreKey({ target: target([]), key: "Enter", code: "Enter" }), false);
 });
 
-test("different seeds produce different obstacle layouts", () => {
-  const layout = (seed) => {
-    let state = startRun(createGameState(seed));
-    for (let i = 0; i < 400; i++) state = stepGame({ ...state, energy: 100 }, 16).state;
-    return state.objects.map((o) => `${o.kind}${o.lane}`).join();
-  };
-  assert.equal(layout(5), layout(5));
-  const layouts = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => layout(seed * 7919)));
-  assert.ok(layouts.size > 1);
+test("pointer steering is centred, proportional and clamped, even far outside the window", () => {
+  assert.deepEqual(steerFromPointer(500, 300, 1000, 600), { ix: 0, iy: 0 });
+  const half = steerFromPointer(500 + 126, 300, 1000, 600);
+  assert.ok(Math.abs(half.ix - 0.5) < 1e-9 && half.iy === 0);
+  assert.deepEqual(steerFromPointer(1e6, -1e6, 1000, 600), { ix: 1, iy: -1 });
+  assert.deepEqual(steerFromPointer(NaN, undefined, 0, 0), { ix: 0, iy: 0 });
 });
 
-test("multiplier decays toward 1 but never below", () => {
-  let state = { ...startRun(createGameState(3)), multiplier: 2 };
-  for (let i = 0; i < 60; i++) state = stepGame({ ...state, energy: 100, objects: [] }, 16).state;
-  assert.ok(state.multiplier < 2 && state.multiplier >= 1);
-  for (let i = 0; i < 4000; i++) state = stepGame({ ...state, energy: 100, objects: [] }, 16).state;
-  assert.equal(state.multiplier, 1);
+test("the HUD snapshot carries what the interface shows", () => {
+  const snap = snapshot(startRun(createGameState(4), 3));
+  assert.deepEqual(snap, { phase: "playing", score: 0, wave: 0, waveSize: 0, hostile: 0, kills: 0, hull: 130, hullMax: 130, missiles: 4, aircraftId: 3 });
 });
 
-test("boost drains energy faster than cruising", () => {
-  const run = (boosting) => stepGame({ ...startRun(createGameState(9)), boosting, objects: [] }, 50).state.energy;
-  assert.ok(run(true) < run(false));
-});
-
-test("HUD publishing is throttled but structural changes publish at once", () => {
-  const base = { ...startRun(createGameState(1)), countdown: undefined };
+test("HUD publishing is throttled but changes a player would notice publish at once", () => {
+  const base = snapshot(startRun(createGameState(1)));
+  assert.equal(shouldPublish(null, base, [], 0, 0), true);
   assert.equal(shouldPublish(base, { ...base, score: 5 }, [], 10, 0), false);
   assert.equal(shouldPublish(base, { ...base, score: 5 }, [], 100, 0), true);
-  assert.equal(shouldPublish(base, { ...base, lane: 1 }, [], 10, 0), true);
-  assert.equal(shouldPublish(base, { ...base, boosting: true }, [], 10, 0), true);
-  assert.equal(shouldPublish(base, { ...base, phase: "gameover" }, [], 10, 0), true);
-  assert.equal(shouldPublish(base, base, ["collect"], 10, 0), true);
+  for (const change of [{ phase: "over" }, { wave: 1 }, { kills: 1 }, { missiles: 3 }, { hostile: 2 }]) assert.equal(shouldPublish(base, { ...base, ...change }, [], 10, 0), true);
+  assert.equal(shouldPublish(base, base, [{ type: "hurt" }], 10, 0), true);
+  assert.equal(shouldPublish(base, base, [{ type: "gun" }], 10, 0), false);
 });
 
-test("energy drain grows with gate so a clean run cannot last forever", () => {
-  const drain = (gate) => {
-    const base = { ...startRun(createGameState(2)), gate, distance: (gate - 1) * 250, objects: [] };
-    return base.energy - stepGame(base, 50).state.energy;
-  };
-  assert.ok(drain(12) > drain(1) * 2);
+test("audio is inert without a browser audio context", () => {
+  const audio = createFlightAudio();
+  assert.doesNotThrow(() => { audio.unlock(); audio.setEnabled(false); audio.setIntensity(2); audio.play("kill", { streak: 3 }); audio.play("no-such-sound"); audio.dispose(); });
 });

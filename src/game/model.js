@@ -1,176 +1,205 @@
-export const LANES = [-1, 0, 1];
-export const PHASES = ["start", "countdown", "playing", "paused", "gameover"];
-export const INITIAL_ENERGY = 100;
+import { CFG } from "./config.js";
+import { AIRCRAFT } from "./aircraft.js";
+import { steerToward, updateEnemy } from "./ai.js";
 
-const PICKUP_ENERGY = 10;
-const PICKUP_CHANCE = 0.55;
-const BASE_SPEED = 30;
-const MAX_SPEED = 54;
-const HIT_Z = 2.4;
-const SPAWN_Z = 118;
+export const MAX_BULLETS = 420;
+export const MAX_MISSILES = 6;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function seeded(seed) {
-  let value = seed >>> 0;
-  return () => {
-    value = (value * 1664525 + 1013904223) >>> 0;
-    return value / 4294967296;
-  };
+function tuneFor(aircraftId) {
+  const s = AIRCRAFT[aircraftId].stats;
+  return { speed: CFG.baseSpeed + CFG.speedPerAgility * s.agility, boost: CFG.baseBoost + CFG.boostPerAgility * s.agility,
+    yawRate: CFG.yawRate * s.agility, pitchRate: CFG.pitchRate * s.agility, hull: s.hull, gunRate: CFG.gunRate * s.guns };
 }
+function makeRng(state) {
+  return () => { state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0; return state.seed / 4294967296; };
+}
+function newPlayer(tune) {
+  return { x: 0, y: 210, z: 520, fx: 0, fy: 0, fz: -1, yaw: 0, pitch: 0, bank: 0, speed: tune.speed, hull: tune.hull, missiles: CFG.missiles, reloadT: 0, fireT: 0, gunSide: 1,
+    lock: -1, lockT: 0, tickT: 0, hurtT: 99, dmgAngle: 0, dmgT: 99 };
+}
+const newEnemy = (i) => ({ alive: false, type: i % 4, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, dx: 0, dy: 0, dz: 1, wx: 0, wy: 200, wz: 0, bx: 1, by: 0, bz: 0, lx: 0, ly: 0, lz: 0,
+  speed: CFG.enemy.speed, turn: CFG.enemy.turn, hp: 0, max: 1, ace: false, mode: "flank", modeT: 0, fireT: 1, burst: 0, bank: 0, phase: i * 1.7 });
 
-function nextPattern(state) {
-  const random = seeded(state.seed + state.nextId);
-  const shuffled = [...LANES];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+export function createGameState(seed, aircraftId = 0) {
+  const tune = tuneFor(aircraftId);
+  const state = { phase: "title", seed: (seed >>> 0) || 1, t: 0, aircraftId, tune, wave: 0, waveSize: 0, pause: 0, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0,
+    player: newPlayer(tune), enemies: Array.from({ length: CFG.maxEnemies }, (_, i) => newEnemy(i)),
+    bullets: Array.from({ length: MAX_BULLETS }, () => ({ alive: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, hostile: false })), bulletNext: 0,
+    missiles: Array.from({ length: MAX_MISSILES }, () => ({ alive: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, target: -1, life: 0, speed: 0 })) };
+  // title screen: a few aircraft circling so there is something to look at
+  for (let k = 0; k < 3; k++) {
+    const e = state.enemies[k], a = k * 2.1;
+    Object.assign(e, { alive: true, hp: CFG.enemy.hull, max: CFG.enemy.hull, x: Math.cos(a) * 220, y: 200 + k * 30, z: 380 + Math.sin(a) * 220, fx: -Math.sin(a), fy: 0, fz: Math.cos(a) });
   }
-  const blockerCount = state.gate >= 3 && random() > 0.48 ? 2 : 1;
-  const blockerLanes = shuffled.slice(0, blockerCount);
-  const openLanes = LANES.filter((lane) => !blockerLanes.includes(lane));
-  const pickupLane = openLanes[Math.floor(random() * openLanes.length)];
-  let nextId = state.nextId;
-  const objects = [];
-
-  for (const lane of blockerLanes) {
-    const blockerId = nextId++;
-    objects.push({ id: blockerId, kind: "blocker", lane, z: SPAWN_Z, resolved: false });
-    objects.push({ id: nextId++, kind: "warning", lane, z: SPAWN_Z - 12, resolved: false });
-  }
-  if (random() < PICKUP_CHANCE) {
-    objects.push({ id: nextId++, kind: "pickup", lane: pickupLane, z: SPAWN_Z - 5, resolved: false });
-  }
-
-  return { objects, nextId };
-}
-
-export function createGameState(seed = 1) {
-  return {
-    phase: "start",
-    seed,
-    lane: 0,
-    lastLaneChange: -100,
-    score: 0,
-    distance: 0,
-    gate: 1,
-    energy: INITIAL_ENERGY,
-    multiplier: 1,
-    boost: 100,
-    boosting: false,
-    combo: 0,
-    bestCombo: 0,
-    pickups: 0,
-    nearMisses: 0,
-    hits: 0,
-    speed: BASE_SPEED,
-    spawnClock: 0,
-    nextId: 1,
-    objects: [],
-  };
-}
-
-export function startRun(state) {
-  return { ...createGameState(state.seed), phase: "playing" };
-}
-
-export function moveLane(state, delta) {
-  if (state.phase !== "playing") return state;
-  const lane = Math.max(-1, Math.min(1, state.lane + delta));
-  return lane === state.lane ? state : { ...state, lane, lastLaneChange: state.distance };
-}
-
-export function togglePause(state) {
-  if (state.phase === "playing") return { ...state, phase: "paused" };
-  if (state.phase === "paused") return { ...state, phase: "playing" };
   return state;
 }
 
-export function setBoost(state, active) {
-  if (state.phase !== "playing") return state;
-  return { ...state, boosting: Boolean(active) && state.boost > 0 };
+export function startRun(state, aircraftId = state.aircraftId) {
+  const tune = tuneFor(aircraftId);
+  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
+  for (const e of state.enemies) e.alive = false;
+  for (const b of state.bullets) b.alive = false;
+  for (const m of state.missiles) m.alive = false;
+  return state;
 }
 
-export function stepGame(state, dtMs) {
-  if (state.phase !== "playing") return { state, events: [] };
+export const hostileCount = (state) => state.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
 
-  const dtSeconds = Math.min(50, Math.max(0, dtMs)) / 1000;
-  const boosting = state.boosting && state.boost > 0;
-  const speed = Math.min(MAX_SPEED, BASE_SPEED + state.distance / 120) * (boosting ? 1.45 : 1);
-  const distance = state.distance + speed * dtSeconds * 0.32;
-  const gate = Math.floor(distance / 250) + 1;
-  const events = gate > state.gate ? ["gate"] : [];
-  let energy = Math.max(0, state.energy - dtSeconds * (2 + (state.gate - 1) * 0.35) * (boosting ? 1.5 : 1));
-  let multiplier = Math.max(1, Number((state.multiplier - dtSeconds * 0.1).toFixed(3)));
-  let { combo, bestCombo, pickups, nearMisses, hits } = state;
-  let objects = state.objects.map((object) => ({ ...object, z: object.z - speed * dtSeconds }));
+function spawnWave(state, rng, events) {
+  const p = state.player, n = Math.min(CFG.maxEnemies, state.wave + 2), aces = Math.floor(state.wave / 2);
+  state.wave++; state.waveSize = n; state.attackers = 0;
+  for (let k = 0; k < n; k++) {
+    const e = state.enemies[k], a = rng() * 6.283, r = 620 + rng() * 160, kind = k < aces ? CFG.ace : CFG.enemy;
+    Object.assign(e, { alive: true, ace: k < aces, hp: kind.hull, max: kind.hull, speed: kind.speed, turn: kind.turn, mode: "flank", modeT: 0, fireT: 1 + rng() * 2, burst: 0, bank: 0,
+      x: p.x + Math.cos(a) * r, y: clamp(p.y + (rng() - 0.5) * 160, CFG.minAltitude + 40, CFG.maxAltitude - 40), z: p.z + Math.sin(a) * r });
+    const l = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z) || 1; e.fx = (p.x - e.x) / l; e.fy = (p.y - e.y) / l; e.fz = (p.z - e.z) / l;
+  }
+  if (state.wave > 1) { p.hull = Math.min(state.tune.hull, p.hull + CFG.waveRepair); p.missiles = CFG.missiles; }
+  events.push({ type: "wave", wave: state.wave });
+}
 
-  objects = objects.map((object) => {
-    if (object.resolved || object.kind === "warning" || object.z > HIT_Z) return object;
-    if (object.lane !== state.lane) {
-      if (object.kind === "blocker" && Math.abs(object.lane - state.lane) === 1 && state.distance - state.lastLaneChange < 3) {
-        nearMisses += 1;
-        combo += 1;
-        multiplier = Math.min(4, Number((multiplier + 0.1).toFixed(1)));
-        events.push("near-miss");
+function shoot(state, x, y, z, dx, dy, dz, speed, hostile) {
+  const b = state.bullets[state.bulletNext]; state.bulletNext = (state.bulletNext + 1) % MAX_BULLETS;
+  Object.assign(b, { alive: true, x, y, z, vx: dx * speed, vy: dy * speed, vz: dz * speed, life: hostile ? 1.3 : CFG.gunRange / speed, hostile });
+}
+
+function damageEnemy(state, e, amount, byMissile, events) {
+  if (!e.alive) return;
+  e.hp -= amount; events.push({ type: "hit", x: e.x, y: e.y, z: e.z });
+  if (e.hp > 0) return;
+  e.alive = false; if (e.mode === "attack") state.attackers = Math.max(0, state.attackers - 1);
+  state.kills++; state.streak++; state.streakT = CFG.streakWindow;
+  state.score += ((e.ace ? CFG.aceScore : CFG.killScore) + (byMissile ? 0 : CFG.gunBonus)) * (1 + (state.streak - 1) * CFG.streakStep);
+  events.push({ type: "kill", x: e.x, y: e.y, z: e.z, ace: e.ace });
+  if (hostileCount(state) === 0) { state.pause = CFG.waveDelay; events.push({ type: "clear" }); }
+}
+
+function damagePlayer(state, amount, events) {
+  if (state.phase !== "playing") return;
+  const p = state.player; p.hull -= amount; p.hurtT = 0; p.dmgT = 0; state.streak = 0;
+  events.push({ type: "hurt" });
+  if (p.hull <= 0) { p.hull = 0; state.phase = "over"; events.push({ type: "over", x: p.x, y: p.y, z: p.z }); }
+}
+
+// Nearest-to-nose enemy inside the lock cone and range, or -1. Also reports its angle off the nose and distance.
+function pickTarget(state, out) {
+  const p = state.player; let best = -1, bestA = CFG.lockCone, bestD = 0;
+  for (let i = 0; i < state.enemies.length; i++) {
+    const e = state.enemies[i]; if (!e.alive) continue;
+    const dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, d = Math.hypot(dx, dy, dz) || 1; if (d > CFG.lockRange) continue;
+    const a = Math.acos(clamp((p.fx * dx + p.fy * dy + p.fz * dz) / d, -1, 1));
+    if (a < bestA) { bestA = a; best = i; bestD = d; }
+  }
+  out.angle = bestA; out.dist = bestD; return best;
+}
+
+const target = { angle: 0, dist: 0 };
+
+export function stepGame(state, input, dt) {
+  const events = [], rng = makeRng(state), p = state.player, tune = state.tune, playing = state.phase === "playing";
+  state.t += dt;
+  // long frames are simulated in slices so shots cannot skip over a target
+  if (dt > 0.05) { let left = dt - 0.05, out = stepGame(state, input, 0.05).events; state.t -= 0.05; while (left > 1e-6) { const d = Math.min(0.05, left); out = out.concat(stepGame(state, { ...input, missile: false }, d).events); state.t -= d; left -= d; } return { state, events: out }; }
+
+  // --- player ---
+  if (state.phase !== "over") {
+    let ix = playing ? clamp(input.ix || 0, -1, 1) : 0.28, iy = playing ? clamp(input.iy || 0, -1, 1) : 0;
+    const dead = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - CFG.deadZone) / (1 - CFG.deadZone);
+    ix = dead(ix); iy = dead(iy);
+    if (playing && p.lock >= 0 && state.enemies[p.lock].alive) {   // aim pull
+      const e = state.enemies[p.lock], dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, ey = wrap(Math.atan2(dx, -dz) - p.yaw), ep = Math.atan2(dy, Math.hypot(dx, dz)) - p.pitch;
+      if (Math.abs(ey) < CFG.aimPullCone && Math.abs(ep) < CFG.aimPullCone) { ix += clamp(ey * CFG.aimPullGain, -CFG.aimPullMax, CFG.aimPullMax); iy -= clamp(ep * CFG.aimPullGain, -CFG.aimPullMax, CFG.aimPullMax); }
+    }
+    const rad = Math.hypot(p.x, p.z);
+    if (rad > CFG.arenaRadius) ix = clamp(ix + Math.sign(wrap(Math.atan2(-p.x, p.z) - p.yaw)) * clamp((rad - CFG.arenaRadius) / 150, 0, 1.5), -1.5, 1.5);
+    p.yaw += ix * tune.yawRate * dt; p.pitch = clamp(p.pitch - iy * tune.pitchRate * dt, -CFG.pitchLimit, CFG.pitchLimit);
+    // near the floor or ceiling the nose is eased level rather than stopped dead
+    if (p.y < CFG.minAltitude + 40 && p.pitch < 0) p.pitch += (0.02 - p.pitch) * Math.min(1, dt * 4 * (1 - (p.y - CFG.minAltitude) / 40));
+    if (p.y > CFG.maxAltitude - 40 && p.pitch > 0) p.pitch += (-0.02 - p.pitch) * Math.min(1, dt * 4 * (1 - (CFG.maxAltitude - p.y) / 40));
+    p.bank += (ix * 1.05 - p.bank) * Math.min(1, dt * 5);
+    p.speed += ((playing && input.boost ? tune.boost : tune.speed) - p.speed) * Math.min(1, dt * 2.5);
+    p.fx = Math.sin(p.yaw) * Math.cos(p.pitch); p.fy = Math.sin(p.pitch); p.fz = -Math.cos(p.yaw) * Math.cos(p.pitch);
+    p.x += p.fx * p.speed * dt; p.y = clamp(p.y + p.fy * p.speed * dt, CFG.minAltitude, CFG.maxAltitude); p.z += p.fz * p.speed * dt;
+  } else {
+    p.bank += dt * 0.9; p.pitch = Math.max(-1.1, p.pitch - dt * 0.35); p.y = Math.max(8, p.y - dt * 30);
+  }
+  p.hurtT += dt; p.dmgT += dt;
+
+  if (playing) {
+    if (p.hurtT > CFG.repairDelay) p.hull = Math.min(tune.hull, p.hull + CFG.repairRate * dt);
+    if (p.missiles < CFG.missiles) { p.reloadT += dt; if (p.reloadT >= CFG.missileReload) { p.reloadT = 0; p.missiles++; } }
+    const best = pickTarget(state, target);
+    if (best !== p.lock) { p.lock = best; p.lockT = 0; }
+    else if (best >= 0) {
+      const was = p.lockT; p.lockT = Math.min(CFG.lockTime, p.lockT + dt); p.tickT -= dt;
+      if (p.lockT >= CFG.lockTime) { if (was < CFG.lockTime) events.push({ type: "locked" }); }
+      else if (p.tickT <= 0) { p.tickT = 0.16; events.push({ type: "lockTick" }); }
+    }
+    // guns: held trigger, or on their own once a target is under the cross
+    p.fireT -= dt;
+    const auto = best >= 0 && target.angle < CFG.autoFireCone && target.dist < CFG.gunRange;
+    if ((input.fire || auto) && p.fireT <= 0) {
+      p.fireT = 1 / tune.gunRate; p.gunSide = -p.gunSide;
+      const rl = Math.hypot(p.fz, p.fx) || 1, mx = p.x + p.fx * 5 + (-p.fz / rl) * p.gunSide * 2.6, my = p.y + p.fy * 5, mz = p.z + p.fz * 5 + (p.fx / rl) * p.gunSide * 2.6;
+      let dx = p.fx, dy = p.fy, dz = p.fz;
+      if (auto) { const e = state.enemies[best], lead = target.dist / CFG.bulletSpeed; dx = e.x + e.fx * e.speed * lead - mx; dy = e.y + e.fy * e.speed * lead - my; dz = e.z + e.fz * e.speed * lead - mz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; }
+      shoot(state, mx, my, mz, dx, dy, dz, CFG.bulletSpeed, false); events.push({ type: "gun" });
+    }
+    if (input.missile) {
+      const m = state.missiles.find((q) => !q.alive);
+      if (p.missiles <= 0 || p.lock < 0 || p.lockT < CFG.lockTime || !m) events.push({ type: "noLock" });
+      else { Object.assign(m, { alive: true, x: p.x + p.fx * 4, y: p.y + p.fy * 4 - 1.5, z: p.z + p.fz * 4, fx: p.fx, fy: p.fy, fz: p.fz, target: p.lock, life: CFG.missileLife, speed: p.speed + 30 }); p.missiles--; p.lockT = 0; events.push({ type: "missile" }); }
+    }
+    if (state.streakT > 0) state.streakT -= dt; else state.streak = 0;
+    if (state.pause > 0) { state.pause -= dt; if (state.pause <= 0) spawnWave(state, rng, events); }
+  }
+
+  // --- enemies ---
+  for (const e of state.enemies) {
+    if (!e.alive) continue;
+    const dist = updateEnemy(state, e, dt, rng);
+    e.bank += (steerToward(e, e.dx, e.dy, e.dz, e.turn, dt) * 1.1 - e.bank) * Math.min(1, dt * 4);
+    e.x += e.fx * e.speed * dt; e.y = clamp(e.y + e.fy * e.speed * dt, CFG.minAltitude, CFG.maxAltitude); e.z += e.fz * e.speed * dt;
+    if (playing && e.mode === "attack") {
+      e.fireT -= dt;
+      let ax = e.lx - e.x, ay = e.ly - e.y, az = e.lz - e.z; const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
+      if (e.fireT <= 0 && dist < CFG.enemyFireRange && Math.acos(clamp(e.fx * ax + e.fy * ay + e.fz * az, -1, 1)) < CFG.enemyFireCone) {
+        ax += (rng() - 0.5) * 0.05; ay += (rng() - 0.5) * 0.05; az += (rng() - 0.5) * 0.05; const n = Math.hypot(ax, ay, az) || 1;
+        shoot(state, e.x + e.fx * 5, e.y + e.fy * 5, e.z + e.fz * 5, ax / n, ay / n, az / n, CFG.enemyBulletSpeed, true);
+        e.burst++; e.fireT = e.burst % CFG.enemyBurst === 0 ? 1.1 + rng() * 0.8 : 0.12;
       }
-      return { ...object, resolved: true };
     }
-
-    if (object.kind === "pickup") {
-      energy = Math.min(INITIAL_ENERGY, energy + PICKUP_ENERGY);
-      multiplier = Math.min(4, Number((multiplier + 0.3).toFixed(1)));
-      pickups += 1;
-      combo += 1;
-      events.push("collect");
-    } else if (object.kind === "blocker") {
-      energy = Math.max(0, energy - 26);
-      multiplier = 1;
-      combo = 0;
-      hits += 1;
-      events.push("hit");
-    }
-    return { ...object, resolved: true };
-  });
-
-  objects = objects.filter((object) => object.z >= -8);
-  const cruiseSpeed = boosting ? speed / 1.45 : speed;
-  const spawnInterval = Math.max(0.72, 1.25 - cruiseSpeed * 0.009);
-  // Spawns are spaced by distance, so boosting brings obstacles and pickups faster.
-  let spawnClock = state.spawnClock + dtSeconds * (boosting ? 1.45 : 1);
-  let nextId = state.nextId;
-  if (spawnClock >= spawnInterval) {
-    spawnClock -= spawnInterval;
-    const pattern = nextPattern({ ...state, gate, nextId });
-    objects.push(...pattern.objects);
-    nextId = pattern.nextId;
+    if (playing && dist < 8) { damagePlayer(state, CFG.ramDamage, events); damageEnemy(state, e, 999, false, events); }
   }
 
-  let phase = state.phase;
-  if (energy <= 0) {
-    phase = "gameover";
-    if (!events.includes("gameover")) events.push("gameover");
+  // --- shots ---
+  for (const b of state.bullets) {
+    if (!b.alive) continue;
+    b.life -= dt; if (b.life <= 0) { b.alive = false; continue; }
+    const ox = b.x, oy = b.y, oz = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    const mx = (ox + b.x) / 2, my = (oy + b.y) / 2, mz = (oz + b.z) / 2;
+    const near = (o, r2) => Math.min((o.x - mx) ** 2 + (o.y - my) ** 2 + (o.z - mz) ** 2, (o.x - b.x) ** 2 + (o.y - b.y) ** 2 + (o.z - b.z) ** 2) < r2;
+    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage, false, events); break; } }
+    else if (state.phase === "playing" && near(p, 14)) {
+      b.alive = false; // bearing of the shooter relative to the nose: 0 ahead, positive to the right
+      p.dmgAngle = Math.atan2(-(b.vx * Math.cos(p.yaw) + b.vz * Math.sin(p.yaw)), b.vz * Math.cos(p.yaw) - b.vx * Math.sin(p.yaw));
+      damagePlayer(state, CFG.enemyDamage, events);
+    }
   }
-
-  return {
-    state: {
-      ...state,
-      phase,
-      speed,
-      boosting: boosting && state.boost - dtSeconds * 32 > 0,
-      boost: Math.max(0, Math.min(100, state.boost + dtSeconds * (boosting ? -32 : 13))),
-      combo,
-      bestCombo: Math.max(bestCombo, combo),
-      pickups,
-      nearMisses,
-      hits,
-      distance,
-      gate,
-      energy,
-      multiplier,
-      score: state.score + speed * dtSeconds * 2.2 * multiplier,
-      spawnClock,
-      nextId,
-      objects,
-    },
-    events,
-  };
+  for (const m of state.missiles) {
+    if (!m.alive) continue;
+    m.life -= dt; m.speed = Math.min(CFG.missileSpeed, m.speed + 220 * dt);
+    const e = m.target >= 0 ? state.enemies[m.target] : null;
+    if (e && e.alive) {
+      const dist = Math.hypot(e.x - m.x, e.y - m.y, e.z - m.z) || 1, lead = dist / m.speed;
+      let dx = e.x + e.fx * e.speed * lead - m.x, dy = e.y + e.fy * e.speed * lead - m.y, dz = e.z + e.fz * e.speed * lead - m.z; const l = Math.hypot(dx, dy, dz) || 1;
+      steerToward(m, dx / l, dy / l, dz / l, CFG.missileTurn, dt);
+      if (dist < 11) { damageEnemy(state, e, CFG.missileDamage, true, events); m.life = 0; }
+    }
+    m.x += m.fx * m.speed * dt; m.y += m.fy * m.speed * dt; m.z += m.fz * m.speed * dt;
+    if (m.life <= 0) { m.alive = false; events.push({ type: "missileEnd", x: m.x, y: m.y, z: m.z }); }
+  }
+  return { state, events };
 }

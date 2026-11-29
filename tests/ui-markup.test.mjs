@@ -5,18 +5,22 @@ import test from "node:test";
 const hud = await readFile(new URL("../src/ui/GameHud.jsx", import.meta.url), "utf8");
 const overlays = await readFile(new URL("../src/ui/GameOverlays.jsx", import.meta.url), "utf8");
 
-test("HUD exposes score, distance, multiplier, gate, energy, and pause semantics", () => {
+test("HUD exposes score, wave, kills, hull and missile semantics", () => {
   assert.match(hud, /aria-label="Score"/);
-  assert.match(hud, /aria-label="Distance and gate"/);
+  assert.match(hud, /aria-label="Wave"/);
+  assert.match(hud, /aria-label="Kills"/);
   assert.match(hud, /role="progressbar"/);
-  assert.match(hud, /aria-valuenow=\{Math\.round\(state\.energy\)\}/);
-  assert.match(hud, /aria-label="Pause"/);
+  assert.match(hud, /aria-valuenow=\{hud\.hull\}/);
+  assert.match(hud, /Missiles \$\{hud\.missiles\}/);
 });
 
-test("start overlay includes goal, controls, start, and reduced motion", () => {
-  assert.match(overlays, /NEON GLIDER/);
-  assert.match(overlays, /SURVIVE\. DODGE OBSTACLES\. KEEP YOUR ENERGY UP\./);
-  assert.match(overlays, /A \/ D/);
+test("title sheet has the name, the hangar built from aircraft data, settings and a start button", () => {
+  assert.match(overlays, /BLUE STRAIT/);
+  assert.match(overlays, /AIRCRAFT\.map/);
+  assert.match(overlays, /silhouettePath\(aircraft\)/);
+  assert.match(overlays, /aria-pressed=/);
+  assert.match(overlays, /Take off/);
+  assert.match(overlays, /Fly again/);
   assert.match(overlays, /Reduced motion/);
-  assert.match(overlays, />Start</);
+  assert.match(overlays, /Sound/);
 });
