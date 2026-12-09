@@ -4,7 +4,7 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 
 | Layer | Files | Role |
 |---|---|---|
-| Simulation (pure) | `src/game/config.js`, `aircraft.js`, `ai.js`, `model.js` | Seeded, deterministic. `stepGame(state, input, dt)` returns `{ state, events }`. No three.js or DOM. All tunables live in `CFG`. |
+| Simulation (pure) | `src/game/config.js`, `aircraft.js`, `ai.js`, `missions.js`, `terrain.js`, `model.js` | Seeded, deterministic. `stepGame(state, input, dt)` returns `{ state, events }`. No three.js or DOM. All tunables live in `CFG`. |
 | Loop | `src/game/useGame.js`, `publish.js` | React hook: reads input, steps the model (long frames are sliced into 0.05 s steps), renders, and publishes a throttled snapshot (66 ms) to React. |
 | Rendering | `src/game/world.js` | three.js scene: sky, displaced terrain sharing `terrainHeight(x, z)` with the sea depth texture, instanced clouds, procedural aircraft meshes, tracers, missiles, HDR + bloom + ACES. |
 | Symbology | `src/game/overlay.js` | 2D canvas: pitch ladder, heading tape, target boxes, lock diamond, lead ring, radar, warnings, cockpit frame. |
@@ -25,6 +25,10 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 
 Add an entry to `AIRCRAFT` in `src/game/aircraft.js` (stats `agility`, `guns`, `hull`, plan-view outlines). The hangar card, silhouette and mesh are generated from it. To use a downloaded model instead, replace `buildAircraftGroup` in `world.js` and record the licence in `NOTICE`.
 
+## Missions
+
+`startRun(state, aircraftId, mission)` with `mission >= 0` plays `MISSIONS[mission]`: each wave lists `air`, `aces`, `ships` and `boss` counts (total ≤ `CFG.maxEnemies`). Ships are enemy slots with `ground: true`, placed on water via `terrainHeight`, stepped by `stepShip` (slow course, flak bursts inside `CFG.flakRange`). Clearing the last wave sets `phase = "won"`. `mission = -1` is Survival.
+
 ## Planned
 
-Boss aircraft, pickups, ground targets, more maps, downloaded models, touch and gamepad input. See `docs/superpowers/specs/2026-11-29-air-combat-replacement-design.md`.
+Pickups, more maps, downloaded models, gamepad input. See `docs/superpowers/specs/2026-11-29-air-combat-replacement-design.md`.

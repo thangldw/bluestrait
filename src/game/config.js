@@ -10,5 +10,6 @@ export const CFG = {
   enemyBulletSpeed: 400, enemyDamage: 2.5, enemyFireCone: 0.09, enemyFireRange: 400, enemyBurst: 5,
   maxAttackers: 1, breakDistance: 75,
   maxEnemies: 10, waveDelay: 2.6, waveRepair: 30,
-  killScore: 100, aceScore: 250, gunBonus: 25, streakStep: 0.25, streakWindow: 6,
+  ship: { hull: 140, speed: 11 }, boss: { hull: 420, speed: 102, turn: 0.9 }, shipY: 3, flakRange: 480, flakBurst: 3, bossBurst: 9,
+  killScore: 100, shipScore: 150, bossScore: 1200, missionBonus: 500, aceScore: 250, gunBonus: 25, streakStep: 0.25, streakWindow: 6,
 };

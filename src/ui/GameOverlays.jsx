@@ -1,4 +1,5 @@
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
+import { MISSIONS } from "../game/missions.js";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
 
@@ -21,6 +22,21 @@ function Hangar({ selected, onSelect }) {
   );
 }
 
+function Missions({ mission, onChange, unlocked }) {
+  return (
+    <div className="missions" role="group" aria-label="Choose a mission">
+      {MISSIONS.map((m, i) => (
+        <button key={m.id} type="button" className="mission" aria-pressed={mission === i} disabled={i >= unlocked} onClick={() => onChange(i)}>
+          <small>{i < unlocked ? `MISSION ${i + 1}` : "LOCKED"}</small><b>{m.name}</b>
+        </button>
+      ))}
+      <button type="button" className="mission survival" aria-pressed={mission === -1} onClick={() => onChange(-1)}>
+        <small>ENDLESS</small><b>Survival</b>
+      </button>
+    </div>
+  );
+}
+
 function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange }) {
   return (
     <div className="settings">
@@ -30,16 +46,18 @@ function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionC
   );
 }
 
-export function GameOverlays({ hud, best, newBest, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
+export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
   if (hud.phase === "playing") return null;
-  const over = hud.phase === "over";
+  const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
+  const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
+  const finale = won && hud.mission === MISSIONS.length - 1;
   return (
     <div className="overlay">
       <div className="sheet">
-        {over ? (
+        {ended ? (
           <>
-            <div className="eyebrow">SHOT DOWN{newBest ? " · NEW BEST" : ""}</div>
-            <h2>{hud.kills} {hud.kills === 1 ? "bandit" : "bandits"} down</h2>
+            <div className="eyebrow">{won ? `MISSION COMPLETE · ${MISSIONS[hud.mission].name.toUpperCase()}` : "SHOT DOWN"}{newBest ? " · NEW BEST" : ""}</div>
+            <h2>{finale ? "The strait is yours" : `${hud.kills} ${hud.kills === 1 ? "target" : "targets"} down`}</h2>
             <div className="results">
               <div><small>SCORE</small><b>{hud.score.toLocaleString("en-US")}</b></div>
               <div><small>KILLS</small><b>{hud.kills}</b></div>
@@ -54,7 +72,17 @@ export function GameOverlays({ hud, best, newBest, aircraftId, onAircraftChange,
             <p>Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.</p>
           </>
         )}
+        <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} />
+        <p className="brief">{brief}</p>
         <Hangar selected={aircraftId} onSelect={onAircraftChange} />
+        {touchUi ? (
+          <div className="keys">
+            <span><kbd>Left thumb</kbd>drag to steer</span>
+            <span><kbd>Guns</kbd>fire on their own on target</span>
+            <span><kbd>MSL</kbd>missile on lock</span>
+            <span><kbd>Burner</kbd>hold for speed</span>
+          </div>
+        ) : (
         <div className="keys">
           <span><kbd>Mouse</kbd>the nose follows the cursor</span>
           <span><kbd>Click / Space</kbd>guns</span>
@@ -62,9 +90,10 @@ export function GameOverlays({ hud, best, newBest, aircraftId, onAircraftChange,
           <span><kbd>Shift</kbd>afterburner</span>
           <span><kbd>V</kbd>cockpit / chase view</span>
         </div>
+        )}
         <div className="foot">
           <Settings soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} />
-          <button type="button" className="go" onClick={onStart}>{over ? "Fly again" : "Take off"}</button>
+          <button type="button" className="go" onClick={onStart}>{won && mission !== hud.mission ? "Next mission" : over ? "Fly again" : won ? "Fly again" : "Take off"}</button>
         </div>
       </div>
     </div>

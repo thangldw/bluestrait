@@ -6,20 +6,8 @@ import { MAX_BULLETS, MAX_MISSILES } from "./model.js";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 
-// ---------- terrain: one height function for the mesh, the water's depth map and any later collision ----------
-const hash2 = (ix, iy) => { let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
-function valueNoise(x, y) {
-  const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
-  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-}
-function fbm(x, y) { let a = 0.5, s = 0; for (let i = 0; i < 4; i++) { s += a * valueNoise(x, y); x = x * 2.03 + 7.1; y = y * 2.03 + 7.1; a *= 0.5; } return s; }
-export const TERRAIN_PEAK = 58;
-// Height above sea level in world units; negative values are depth below the surface.
-export function terrainHeight(x, z) {
-  const px = x / 7, pz = z / 7, h = fbm(px * 0.011, pz * 0.011) + 0.45 * fbm(px * 0.037 + 9, pz * 0.037 + 9) - 0.84;
-  return h > 0 ? Math.min(TERRAIN_PEAK, Math.pow(h / 0.42, 1.25) * TERRAIN_PEAK) : h * 120;
-}
+import { hash2, terrainHeight, TERRAIN_PEAK } from "./terrain.js";
+export { terrainHeight, TERRAIN_PEAK };
 
 // ---------- aircraft meshes ----------
 const shapeOf = (pts) => new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
@@ -53,6 +41,24 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
   g.rotation.order = "YXZ"; g.scale.setScalar(1.5);
   return g;
 }
+// A low-poly hostile patrol ship, bow toward -z, waterline at y = 0.
+export function buildShipGroup() {
+  const g = new THREE.Group(); g.name = "ship";
+  const hull = new THREE.MeshPhongMaterial({ color: lin(0.13, 0.12, 0.13), specular: lin(0.2, 0.2, 0.22), shininess: 30 });
+  const deck = new THREE.MeshPhongMaterial({ color: lin(0.24, 0.22, 0.22), shininess: 12 });
+  const red = new THREE.MeshBasicMaterial({ color: lin(1.9, 0.25, 0.3), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+  add(slab(fullOutline([[0, -10], [1.3, -7], [2.2, -2], [2.2, 6], [1.7, 9], [0, 9]]), 2.4, 0.2), hull).position.y = 0.4;
+  add(new THREE.BoxGeometry(2.6, 2.2, 5), deck).position.set(0, 2.6, 1.5);
+  add(new THREE.BoxGeometry(1.6, 1.8, 2.2), deck).position.set(0, 4.5, 2.2);
+  add(new THREE.CylinderGeometry(0.15, 0.15, 4, 6), deck).position.set(0, 6.4, 2.6);
+  const turret = add(new THREE.CylinderGeometry(0.9, 1, 0.8, 10), deck); turret.position.set(0, 2, -5);
+  add(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 6).rotateX(Math.PI / 2), deck).position.set(0, 2.2, -6.4);
+  add(new THREE.PlaneGeometry(5, 21).rotateX(-Math.PI / 2), red).position.y = 0.3;
+  g.rotation.order = "YXZ"; g.scale.setScalar(1.6);
+  return g;
+}
+
 function pose(mesh, o, bank) { mesh.position.set(o.x, o.y, o.z); mesh.rotation.set(Math.asin(clamp(o.fy, -1, 1)), -Math.atan2(o.fx, -o.fz), -bank); }
 
 // ---------- shaders ----------
@@ -71,6 +77,7 @@ export function createWorld(canvas) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(74, 1, 0.6, 16000);
   camera.rotation.order = "YXZ";
   const U = { uTime: { value: 0 }, uDepth: { value: null } };
+  let smokeMat = null;
   scene.add(new THREE.HemisphereLight(lin(0.6, 0.76, 1), lin(0.1, 0.22, 0.32), 1.0));
   { const sun = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); sun.position.set(-45, 50, -74); scene.add(sun); }
 
@@ -166,6 +173,21 @@ export function createWorld(canvas) {
   let fNext = 0;
   const blast = (o, size) => { const f = flashes[fNext]; fNext = (fNext + 1) % flashes.length; f.position.set(o.x, o.y, o.z); f.userData.t = 0; f.userData.size = size; f.visible = true; burst(o, 70, 95, 1.1, [5, 2.2, 0.6]); burst(o, 40, 40, 1.6, [2.5, 0.5, 1.6]); };
 
+  // ---------- smoke, wakes and vapour: normal-blended soft points that grow and fade ----------
+  const MAXS = 1400, sP = new Float32Array(MAXS * 3), sV = new Float32Array(MAXS * 3), sLife = new Float32Array(MAXS), sMax = new Float32Array(MAXS), sSize0 = new Float32Array(MAXS), sGrow = new Float32Array(MAXS);
+  const sSize = new Float32Array(MAXS), sAlpha = new Float32Array(MAXS), sCol = new Float32Array(MAXS * 3), sA0 = new Float32Array(MAXS), sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute("position", new THREE.BufferAttribute(sP, 3)); sGeo.setAttribute("aSize", new THREE.BufferAttribute(sSize, 1)); sGeo.setAttribute("aAlpha", new THREE.BufferAttribute(sAlpha, 1)); sGeo.setAttribute("aCol", new THREE.BufferAttribute(sCol, 3));
+  { const pts = new THREE.Points(sGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uScale: { value: 400 } },
+      vertexShader: "uniform float uScale;attribute float aSize,aAlpha;attribute vec3 aCol;varying float vA;varying vec3 vC;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vA=aAlpha;vC=aCol;gl_PointSize=aSize*uScale/max(1.,-mv.z);gl_Position=projectionMatrix*mv;}",
+      fragmentShader: "varying float vA;varying vec3 vC;void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d)*4.;if(r>1.)discard;gl_FragColor=vec4(vC,vA*(1.-r)*(1.-r));}" }));
+    pts.frustumCulled = false; pts.renderOrder = 2; scene.add(pts); smokeMat = pts.material; }
+  let sNext = 0;
+  // one puff: position, velocity, life, start size, growth per second, alpha, colour
+  const puff = (x, y, z, vx, vy, vz, life, size, grow, alpha, col) => { const i = sNext; sNext = (sNext + 1) % MAXS;
+    sP.set([x, y, z], i * 3); sV.set([vx, vy, vz], i * 3); sLife[i] = sMax[i] = life; sSize0[i] = size; sGrow[i] = grow; sA0[i] = alpha; sCol.set(col, i * 3); };
+  const emit = (rate, dt) => Math.random() < rate * dt;
+  const jit = (k) => (Math.random() - 0.5) * k;
+
   // ---------- post: HDR scene, dual-filter bloom, tone map ----------
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null), quadScene = new THREE.Scene(), quadCam = new THREE.Camera(); quad.frustumCulled = false; quadScene.add(quad);
   const downMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0 } }, vertexShader: QUAD_VS,
@@ -189,6 +211,8 @@ export function createWorld(canvas) {
     for (let i = 0; i < LEVELS; i++) { const ww = Math.max(2, w >> (i + 1)), hh = Math.max(2, h >> (i + 1)); down.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); up.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); }
   }
 
+  const shipMeshes = Array.from({ length: CFG.maxEnemies }, () => { const m = buildShipGroup(); m.visible = false; scene.add(m); return m; });
+
   const camPos = new THREE.Vector3(0, 215, 540), v = new THREE.Vector3(), cs = new THREE.Vector3();
   let reduced = false, shake = 0, hit = 0, shownAircraft = -1;
   const toScreen = (vec) => { cs.copy(vec).applyMatrix4(camera.matrixWorldInverse); const cx = cs.x, cy = cs.y, cz = cs.z; vec.project(camera);
@@ -197,6 +221,7 @@ export function createWorld(canvas) {
   return {
     resize(width, height, dpr) {
       cssW = Math.max(1, width); cssH = Math.max(1, height); const pr = Math.min(dpr || 1, 1.5);
+      if (smokeMat) smokeMat.uniforms.uScale.value = cssH * pr / (2 * Math.tan((camera.fov * Math.PI) / 360));
       renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); camera.aspect = cssW / cssH; camera.updateProjectionMatrix();
       buildTargets(Math.floor(cssW * pr), Math.floor(cssH * pr));
     },
@@ -210,7 +235,11 @@ export function createWorld(canvas) {
       U.uTime.value = state.t;
       for (const e of events) {
         if (e.type === "hit") burst(e, 5, 30, 0.4, [4, 3, 1.5]);
-        else if (e.type === "kill") { blast(e, e.ace ? 90 : 70); shake = Math.max(shake, 0.5); }
+        else if (e.type === "kill") {
+          blast(e, e.boss ? 160 : e.ace ? 90 : 70); shake = Math.max(shake, e.boss ? 1 : 0.5);
+          for (let k = 0; k < (e.boss ? 40 : 18); k++) puff(e.x + jit(6), e.y + jit(6), e.z + jit(6), jit(30), jit(20) + 4, jit(30), 3 + Math.random() * 2, 6, 7, 0.55, [0.06, 0.055, 0.05]);
+          if (e.ground) for (let k = 0; k < 24; k++) puff(e.x + jit(10), 1, e.z + jit(10), jit(14), 18 + Math.random() * 22, jit(14), 1.6, 4, 9, 0.7, [0.85, 0.9, 0.95]);
+        }
         else if (e.type === "missileEnd") burst(e, 14, 40, 0.5, [4, 2, 0.6]);
         else if (e.type === "hurt") { hit = 1; shake = Math.max(shake, 0.6); }
         else if (e.type === "over") blast(e, 110);
@@ -219,11 +248,22 @@ export function createWorld(canvas) {
       const own = playerMeshes[state.aircraftId]; own.visible = view.chase && playing; if (own.visible) pose(own, p, p.bank);
       state.enemies.forEach((e, i) => {
         const m = enemyMeshes[i], tr = enemyTrails[i]; m.visible = tr.line.visible = e.alive;
+        const ship = shipMeshes[i]; ship.visible = e.alive && e.ground;
         if (!e.alive) { tr.live = false; return; }
-        m.scale.setScalar(e.ace ? 1.9 : 1.5); pose(m, e, e.bank);
+        const hurt = 1 - e.hp / e.max;
+        if (e.ground) {
+          m.visible = tr.line.visible = false; tr.live = false; pose(ship, e, 0);
+          // bow wave and wake on the water, smoke once it is damaged
+          if (emit(14, dt)) puff(e.x - e.fx * 14 + jit(3), 0.6, e.z - e.fz * 14 + jit(3), -e.fx * 3 + jit(2), 0.2, -e.fz * 3 + jit(2), 4, 3, 2.4, 0.5, [0.8, 0.88, 0.92]);
+          if (hurt > 0.4 && emit(10 * hurt, dt)) puff(e.x + jit(3), 8, e.z + jit(3), jit(3), 9, jit(3), 4, 4, 5, 0.6, [0.05, 0.05, 0.05]);
+          return;
+        }
+        m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank);
+        if (hurt > 0.45 && emit(26 * hurt, dt)) puff(e.x - e.fx * 4 + jit(1.5), e.y - e.fy * 4 + jit(1.5), e.z - e.fz * 4 + jit(1.5), jit(3), 2, jit(3), 1.6, 1.6, 3.2, 0.55 * hurt, hurt > 0.75 ? [0.04, 0.035, 0.03] : [0.3, 0.3, 0.32]);
         v.set(e.x - e.fx * 2.6, e.y - e.fy * 2.6, e.z - e.fz * 2.6); if (!tr.live) { tr.live = true; tr.reset(v); } tr.push(v);
       });
-      state.missiles.forEach((m, i) => { const tr = missileTrails[i]; tr.line.visible = missileGlows[i].visible = m.alive; if (!m.alive) { tr.live = false; return; } if (!tr.live) { tr.live = true; tr.reset(m); } tr.push(m); missileGlows[i].position.set(m.x, m.y, m.z); });
+      state.missiles.forEach((m, i) => { const tr = missileTrails[i]; tr.line.visible = missileGlows[i].visible = m.alive; if (!m.alive) { tr.live = false; return; } if (!tr.live) { tr.live = true; tr.reset(m); } tr.push(m); missileGlows[i].position.set(m.x, m.y, m.z);
+        if (emit(45, dt)) puff(m.x - m.fx * 2 + jit(0.6), m.y - m.fy * 2 + jit(0.6), m.z - m.fz * 2 + jit(0.6), jit(2), 0.6, jit(2), 1.8, 1.1, 2.2, 0.45, [0.78, 0.8, 0.84]); });
       state.bullets.forEach((b, i) => {
         if (!b.alive) { bPos.fill(0, i * 6, i * 6 + 6); return; }
         const k = 0.045, c = b.hostile ? [6, 0.9, 2.4] : [1.2, 4.5, 6];
@@ -238,6 +278,18 @@ export function createWorld(canvas) {
         pCol[j] = pBase[j] * k * k; pCol[j + 1] = pBase[j + 1] * k * k; pCol[j + 2] = pBase[j + 2] * k * k;
       }
       pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+      if (playing && view.chase) {
+        const rl = Math.hypot(p.fz, p.fx) || 1, sx = -p.fz / rl, sz = p.fx / rl, hullK = p.hull / state.tune.hull;
+        if (view.boost && emit(40, dt)) for (const side of [1, -1]) puff(p.x - p.fx * 3 + sx * 5.2 * side, p.y - p.fy * 3, p.z - p.fz * 3 + sz * 5.2 * side, 0, 0, 0, 0.7, 0.5, 1.6, 0.35, [0.9, 0.93, 0.97]);
+        if (hullK < 0.4 && emit(30 * (1 - hullK), dt)) puff(p.x - p.fx * 6 + jit(1), p.y - p.fy * 6 + jit(1), p.z - p.fz * 6 + jit(1), jit(3), 2, jit(3), 1.4, 1.4, 3, 0.5, [0.08, 0.075, 0.07]);
+      }
+      for (let i = 0; i < MAXS; i++) {
+        if (sLife[i] <= 0) { sAlpha[i] = 0; continue; }
+        sLife[i] -= dt; const k = Math.max(0, sLife[i] / sMax[i]), j = i * 3, dr = Math.exp(-dt * 0.8);
+        sV[j] *= dr; sV[j + 1] *= dr; sV[j + 2] *= dr; sP[j] += sV[j] * dt; sP[j + 1] += sV[j + 1] * dt; sP[j + 2] += sV[j + 2] * dt;
+        sSize[i] = sSize0[i] + sGrow[i] * (sMax[i] - sLife[i]); sAlpha[i] = sA0[i] * Math.min(1, (1 - k) * 8) * k;
+      }
+      sGeo.attributes.position.needsUpdate = sGeo.attributes.aSize.needsUpdate = sGeo.attributes.aAlpha.needsUpdate = sGeo.attributes.aCol.needsUpdate = true;
       for (const f of flashes) { if (!f.visible) continue; f.userData.t += dt; const k = f.userData.t / 0.55; if (k >= 1) { f.visible = false; continue; } f.scale.setScalar(f.userData.size * (0.4 + k * 1.4)); const b = Math.pow(1 - k, 2) * 5; f.material.color.setRGB(b, b * 0.6, b * 0.25, THREE.LinearSRGBColorSpace); }
 
       // camera: behind the aircraft, or the pilot's head rolling with it
