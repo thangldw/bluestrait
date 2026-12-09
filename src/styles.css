@@ -130,3 +130,44 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
   .jet, .go, .track i { transition: none; }
   .jet:hover, .go:hover { transform: none; }
 }
+
+/* missions */
+.missions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.mission {
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer; padding: 9px 10px; border-radius: 12px; min-width: 0;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px;
+}
+.mission small { font: 600 11px var(--display); letter-spacing: 0.14em; color: var(--dim); }
+.mission b { font: 700 17px/1.05 var(--display); letter-spacing: 0.02em; }
+.mission[aria-pressed="true"] { border-color: var(--gold); background: linear-gradient(160deg, rgba(255, 209, 102, 0.16), rgba(124, 92, 255, 0.1)); box-shadow: 0 0 0 1px var(--gold); }
+.mission:disabled { cursor: not-allowed; opacity: 0.4; }
+.mission:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.mission.survival small { color: var(--accent); }
+.brief { min-height: 3.2em; }
+.mission-name { font: 700 12px var(--display); letter-spacing: 0.2em; color: var(--gold); }
+.boss { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.boss span { color: var(--danger) !important; }
+.boss .track i { background: linear-gradient(90deg, #ff8a3d, var(--danger)); }
+
+/* touch */
+.game.touch { touch-action: none; }
+.touch-controls { position: absolute; right: 14px; bottom: 96px; display: grid; grid-template: "view boost" auto "missile fire" auto / auto auto; gap: 12px; pointer-events: auto; }
+.touch-controls button {
+  font: 700 15px var(--display); letter-spacing: 0.12em; color: var(--ink); border-radius: 999px; border: 1px solid var(--line);
+  background: var(--glass); backdrop-filter: blur(10px); width: 76px; height: 76px; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.touch-controls button:active { background: rgba(56, 225, 255, 0.32); }
+.touch-view { grid-area: view; width: 64px !important; height: 40px !important; align-self: end; font-size: 12px !important; }
+.touch-boost { grid-area: boost; }
+.touch-missile { grid-area: missile; border-color: var(--gold) !important; color: var(--gold) !important; }
+.touch-fire { grid-area: fire; width: 92px !important; height: 92px !important; border-color: var(--accent) !important; }
+.game.touch .hud-kills { display: none; }
+.game.touch .hud-arms { grid-area: kills; align-self: start; }
+@media (max-width: 760px) {
+  .missions { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-height: 520px) {
+  .game-hud { padding: 6px; gap: 6px; }
+  .chip { padding: 5px 10px; }
+  .touch-controls { bottom: 12px; right: 10px; gap: 8px; }
+}

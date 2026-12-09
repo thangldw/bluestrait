@@ -43,13 +43,13 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
     let onTail = false;
     state.enemies.forEach((e, i) => {
       if (!e.alive) return;
-      const s = at(proj.point(e.x, e.y, e.z)), dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, dist = Math.hypot(dx, dy, dz) || 1, hot = e.mode === "attack", col = hot ? "255,77,109" : "255,150,90";
-      if (hot && dist < 420 && (p.fx * dx + p.fy * dy + p.fz * dz) / dist < -0.2) onTail = true;
+      const s = at(proj.point(e.x, e.y, e.z)), dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, dist = Math.hypot(dx, dy, dz) || 1, hot = e.ground ? dist < CFG.flakRange : e.mode === "attack", col = hot ? "255,77,109" : "255,150,90";
+      if (hot && !e.ground && dist < 420 && (p.fx * dx + p.fy * dy + p.fz * dz) / dist < -0.2) onTail = true;
       if (s.on) {
         const b = clamp(2400 / dist, 12, 46) * dp; g.strokeStyle = `rgba(${col},.95)`; g.beginPath();
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + sx * b, s.y + sy * (b - 7 * dp)); g.lineTo(s.x + sx * b, s.y + sy * b); g.lineTo(s.x + sx * (b - 7 * dp), s.y + sy * b); }
         g.stroke(); g.fillStyle = `rgba(${col},.9)`; g.fillRect(s.x - b, s.y + b + 4 * dp, 2 * b * Math.max(0, e.hp / e.max), 2.5 * dp);
-        g.fillText(`${AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}`, s.x, s.y - b - 10 * dp);
+        g.fillText(`${e.ground ? "SHIP" : e.boss ? "FLAGSHIP" : AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}`, s.x, s.y - b - 10 * dp);
         if (i === p.lock) {
           const k = p.lockT / CFG.lockTime, locked = k >= 1, d = (b + 9 * dp) * (locked ? 1 : 1.9 - k * 0.9);
           g.strokeStyle = locked ? "rgba(255,209,102,1)" : "rgba(255,209,102,.6)"; g.lineWidth = (locked ? 2.6 : 1.5) * dp;
@@ -90,6 +90,6 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
   for (const e of state.enemies) {
     if (!e.alive) continue;
     const dx = e.x - p.x, dz = e.z - p.z, lx = dx * cyw + dz * syw, lz = -dx * syw + dz * cyw, l = Math.hypot(lx, lz) || 1, k = Math.min(1, 1000 / l) / 1000 * rr;
-    g.fillStyle = e.mode === "attack" ? "rgba(255,77,109,1)" : "rgba(255,150,90,1)"; g.beginPath(); g.arc(rx + lx * k, ry + lz * k, 3.2 * dp, 0, 6.3); g.fill();
+    g.fillStyle = e.ground ? "rgba(255,209,102,1)" : e.mode === "attack" ? "rgba(255,77,109,1)" : "rgba(255,150,90,1)"; g.beginPath(); if (e.ground) g.rect(rx + lx * k - 3 * dp, ry + lz * k - 3 * dp, 6 * dp, 6 * dp); else g.arc(rx + lx * k, ry + lz * k, (e.boss ? 5 : 3.2) * dp, 0, 6.3); g.fill();
   }
 }

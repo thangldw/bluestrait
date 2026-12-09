@@ -1,8 +1,8 @@
 # Blue Strait
 
-Blue Strait is a browser air-combat game built with React, Three.js, and Vite. Pick an F-35, J-35, Su-57 or KF-21 and shoot down waves of AI fighters over an island strait. It replaces the earlier three-lane runner (this repository was formerly `neon-glider`).
+Blue Strait is a browser air-combat game built with React, Three.js, and Vite. Pick an F-35, J-35, Su-57 or KF-21 and fly a five-mission campaign (fighters, aces, flak-armed patrol ships and a flagship boss) or the endless Survival mode over an island strait. It replaces the earlier three-lane runner (this repository was formerly `neon-glider`).
 
-Controls: the nose follows the mouse cursor (or `W` `A` `S` `D` / arrow keys). Guns fire on their own when a target is under the cross, or with a click / `Space`. Right-click or `E` fires a missile once the diamond locks. `Shift` is the afterburner, `V` switches between chase and cockpit view, `M` toggles sound. Reduced motion is available from the title screen. Desktop only: there is no touch layout yet.
+Controls: the nose follows the mouse cursor (or `W` `A` `S` `D` / arrow keys). Guns fire on their own when a target is under the cross, or with a click / `Space`. Right-click or `E` fires a missile once the diamond locks. `Shift` is the afterburner, `V` switches between chase and cockpit view, `M` toggles sound. Reduced motion is available from the title screen. On touch screens, drag with the left thumb to steer and use the on-screen GUNS, MSL and BURNER buttons. Campaign progress is kept in `localStorage`.
 
 ## Requirements
 

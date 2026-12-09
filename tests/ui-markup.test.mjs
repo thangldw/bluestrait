@@ -24,3 +24,12 @@ test("title sheet has the name, the hangar built from aircraft data, settings an
   assert.match(overlays, /Reduced motion/);
   assert.match(overlays, /Sound/);
 });
+
+test("title sheet offers the campaign missions, survival and touch help; the HUD has touch controls and a flagship bar", () => {
+  assert.match(overlays, /MISSIONS\.map/);
+  assert.match(overlays, /Survival/);
+  assert.match(overlays, /Next mission/);
+  assert.match(overlays, /Left thumb/);
+  assert.match(hud, /TouchControls/);
+  assert.match(hud, /aria-label="Flagship"/);
+});

@@ -53,7 +53,7 @@ test("pointer steering is centred, proportional and clamped, even far outside th
 
 test("the HUD snapshot carries what the interface shows", () => {
   const snap = snapshot(startRun(createGameState(4), 3));
-  assert.deepEqual(snap, { phase: "playing", score: 0, wave: 0, waveSize: 0, hostile: 0, kills: 0, hull: 130, hullMax: 130, missiles: 4, aircraftId: 3 });
+  assert.deepEqual(snap, { phase: "playing", score: 0, wave: 0, waveSize: 0, hostile: 0, kills: 0, hull: 130, hullMax: 130, missiles: 4, aircraftId: 3, mission: -1, missionWaves: 0, ships: 0, boss: -1 });
 });
 
 test("HUD publishing is throttled but changes a player would notice publish at once", () => {
@@ -61,7 +61,7 @@ test("HUD publishing is throttled but changes a player would notice publish at o
   assert.equal(shouldPublish(null, base, [], 0, 0), true);
   assert.equal(shouldPublish(base, { ...base, score: 5 }, [], 10, 0), false);
   assert.equal(shouldPublish(base, { ...base, score: 5 }, [], 100, 0), true);
-  for (const change of [{ phase: "over" }, { wave: 1 }, { kills: 1 }, { missiles: 3 }, { hostile: 2 }]) assert.equal(shouldPublish(base, { ...base, ...change }, [], 10, 0), true);
+  for (const change of [{ phase: "over" }, { wave: 1 }, { kills: 1 }, { missiles: 3 }, { hostile: 2 }, { boss: 40 }]) assert.equal(shouldPublish(base, { ...base, ...change }, [], 10, 0), true);
   assert.equal(shouldPublish(base, base, [{ type: "hurt" }], 10, 0), true);
   assert.equal(shouldPublish(base, base, [{ type: "gun" }], 10, 0), false);
 });

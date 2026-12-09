@@ -1,10 +1,30 @@
 import { AIRCRAFT } from "../game/aircraft.js";
 import { CFG } from "../game/config.js";
+import { MISSIONS } from "../game/missions.js";
 
-export function GameHud({ hud, toast, chase }) {
+// Hold-to-act buttons for touch screens; pointer capture keeps a slid-off thumb from leaving the action stuck on.
+function HoldButton({ className, label, onHold }) {
+  const on = (e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); onHold(true); };
+  const off = () => onHold(false);
+  return <button type="button" className={className} onPointerDown={on} onPointerUp={off} onPointerCancel={off} onLostPointerCapture={off}>{label}</button>;
+}
+
+function TouchControls({ touch, chase, onToggleView }) {
+  return (
+    <div className="touch-controls">
+      <button type="button" className="touch-view" onClick={onToggleView}>{chase ? "COCKPIT" : "CHASE"}</button>
+      <HoldButton className="touch-boost" label="BURNER" onHold={touch.boost} />
+      <button type="button" className="touch-missile" onPointerDown={(e) => { e.preventDefault(); touch.missile(); }}>MSL</button>
+      <HoldButton className="touch-fire" label="GUNS" onHold={touch.fire} />
+    </div>
+  );
+}
+
+export function GameHud({ hud, toast, chase, touch, onToggleView }) {
   if (hud.phase !== "playing") return null;
   const cleared = hud.waveSize ? (1 - hud.hostile / hud.waveSize) * 100 : 0;
   const low = hud.hull < hud.hullMax * 0.35;
+  const mission = MISSIONS[hud.mission];
   return (
     <div className="game-hud">
       <section className="chip hud-score" aria-label="Score">
@@ -13,8 +33,14 @@ export function GameHud({ hud, toast, chase }) {
       </section>
 
       <section className="chip hud-wave" aria-label="Wave">
-        <div className="row"><span>WAVE {Math.max(1, hud.wave)}</span><span>{hud.hostile} HOSTILE</span></div>
+        {mission && <div className="mission-name">{mission.name.toUpperCase()}</div>}
+        <div className="row"><span>WAVE {Math.max(1, hud.wave)}{mission ? ` / ${hud.missionWaves}` : ""}</span><span>{hud.hostile} HOSTILE{hud.ships ? ` · ${hud.ships} SHIP${hud.ships > 1 ? "S" : ""}` : ""}</span></div>
         <div className="track"><i style={{ width: `${cleared}%` }} /></div>
+        {hud.boss >= 0 && (
+          <div className="boss" role="progressbar" aria-label="Flagship" aria-valuemin="0" aria-valuemax="100" aria-valuenow={hud.boss}>
+            <span>FLAGSHIP</span><div className="track"><i style={{ width: `${hud.boss}%` }} /></div>
+          </div>
+        )}
       </section>
 
       <section className="chip hud-kills" aria-label="Kills">
@@ -34,8 +60,9 @@ export function GameHud({ hud, toast, chase }) {
       <section className="chip hud-arms" aria-label={`Missiles ${hud.missiles} of ${CFG.missiles}`}>
         <span>MISSILES</span>
         <div className="pips">{Array.from({ length: CFG.missiles }, (_, k) => <i key={k} className={k < hud.missiles ? "on" : ""} />)}</div>
-        <span className="view-hint">V · {chase ? "COCKPIT" : "CHASE"}</span>
+        {!touch && <span className="view-hint">V · {chase ? "COCKPIT" : "CHASE"}</span>}
       </section>
+      {touch && <TouchControls touch={touch} chase={chase} onToggleView={onToggleView} />}
     </div>
   );
 }

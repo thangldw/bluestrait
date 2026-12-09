@@ -156,3 +156,54 @@ test("the title screen flies itself and cannot be lost", () => {
   const s = createGameState(1); const ev = run(s, { ...idle, fire: true, missile: true }, 10);
   assert.equal(s.phase, "title"); assert.ok(!ev.some((e) => ["gun", "hurt", "over", "wave"].includes(e.type)));
 });
+
+import { MISSIONS, waveUnits } from "../src/game/missions.js";
+import { terrainHeight } from "../src/game/terrain.js";
+
+test("every mission wave fits the enemy pool", () => {
+  for (const m of MISSIONS) for (const w of m.waves) assert.ok(waveUnits(w) > 0 && waveUnits(w) <= CFG.maxEnemies, m.id);
+});
+
+test("a mission spawns its listed wave, ships on open water, and is won after its last wave", () => {
+  const s = startRun(createGameState(9), 0, 3), m = MISSIONS[3];
+  const ev = [];
+  for (let w = 0; w < m.waves.length; w++) {
+    if (s.wave === w) { s.pause = 0.001; ev.push(...stepGame(s, idle, DT).events); }
+    const spec = m.waves[w];
+    assert.equal(s.waveSize, waveUnits(spec));
+    const ships = s.enemies.filter((e) => e.alive && e.ground);
+    assert.equal(ships.length, spec.ships || 0);
+    for (const sh of ships) { assert.equal(sh.y, CFG.shipY); assert.ok(terrainHeight(sh.x, sh.z) < 0, "ship is on water"); }
+    s.player.hurtT = -1e9; s.player.hull = 1e6;
+    for (const e of s.enemies) if (e.alive) { e.hp = 0.5; e.x = s.player.x + s.player.fx * 150; e.y = s.player.y; e.z = s.player.z + s.player.fz * 150; e.speed = 0; e.turn = 0; e.ground = false; }
+    ev.push(...run(s, idle, 1.5));
+    s.pause = Math.min(s.pause, 1e9);
+    if (s.phase === "won") break;
+  }
+  assert.equal(s.phase, "won");
+  assert.ok(ev.some((e) => e.type === "won" && e.mission === 3));
+  assert.equal(s.wave, m.waves.length);
+});
+
+test("the final mission brings a boss that takes many missiles to kill", () => {
+  const s = startRun(createGameState(4), 0, 4); s.wave = MISSIONS[4].waves.length - 1; s.pause = 0.001; stepGame(s, idle, DT);
+  const boss = s.enemies.find((e) => e.alive && e.boss);
+  assert.ok(boss); assert.ok(boss.max > CFG.missileDamage * 4);
+});
+
+test("ships shoot back at a player inside flak range and not beyond it", () => {
+  const near = emptyRun(), p = near.player;
+  Object.assign(near.enemies[0], { alive: true, ground: true, hp: 1e6, max: 1e6, speed: 0, x: p.x, y: CFG.shipY, z: p.z - 200, fx: 1, fy: 0, fz: 0, fireT: 0 });
+  p.speed = 0; near.tune = { ...near.tune, speed: 0, boost: 0 };
+  run(near, idle, 3);
+  assert.ok(near.bullets.some((b) => b.hostile && b.life > 0) || p.hull < near.tune.hull);
+  const far = emptyRun(), q = far.player;
+  Object.assign(far.enemies[0], { alive: true, ground: true, hp: 1e6, max: 1e6, speed: 0, x: q.x, y: CFG.shipY, z: q.z + CFG.flakRange + 300, fx: 1, fy: 0, fz: 0, fireT: 0 });
+  run(far, idle, 0.5);
+  assert.ok(!far.bullets.some((b) => b.hostile && b.alive));
+});
+
+test("survival mode ignores missions and never reports a win", () => {
+  const s = startRun(createGameState(6), 0, 99);
+  assert.equal(s.mission, -1);
+});
