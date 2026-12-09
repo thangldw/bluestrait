@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createGameState, startRun, stepGame, hostileCount } from "./model.js";
+import { createGameState, startRun, stepGame, hostileCount, abortRun } from "./model.js";
 import { createFlightAudio } from "./audio.js";
 import { createWorld } from "./world.js";
 import { drawOverlay } from "./overlay.js";
@@ -14,9 +14,18 @@ function drawStick(g, dp, st, r) {
   g.fillStyle = "rgba(56,225,255,.55)"; g.beginPath(); g.arc((st.ox + dx * k) * dp, (st.oy + dy * k) * dp, 26 * dp, 0, 6.3); g.fill(); g.restore();
 }
 
+// Standard-mapping gamepad: left stick steers; A/RT guns; B/RB missile; LT/LB burner; Y view; Start pause or take off.
+const PAD = { fire: [0, 7], missile: [1, 5], boost: [4, 6], view: [3], start: [9] };
+export function readPad(pad, prev) {
+  const down = (list) => list.some((i) => pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.4);
+  const now = { fire: down(PAD.fire), missile: down(PAD.missile), boost: down(PAD.boost), view: down(PAD.view), start: down(PAD.start) };
+  const edge = (k) => now[k] && !prev[k];
+  return { ix: pad.axes[0] ?? 0, iy: pad.axes[1] ?? 0, now, missile: edge("missile"), view: edge("view"), start: edge("start") };
+}
+
 const FLIGHT_KEYS = ["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", " ", "shift", "e", "f"];
 
-export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled }) {
+export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad }) {
   const stateRef = useRef(null);
   if (!stateRef.current) stateRef.current = createGameState((Math.random() * 0xffffffff) >>> 0);
   const [hud, setHud] = useState(() => snapshot(stateRef.current));
@@ -26,6 +35,15 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled }) 
   useEffect(() => { chaseRef.current = chase; }, [chase]);
   const worldRef = useRef(null);
   const audioRef = useRef(null);
+  const [paused, setPausedState] = useState(false);
+  const pausedRef = useRef(false);
+  const setPaused = useCallback((value) => {
+    const next = Boolean(value) && stateRef.current.phase === "playing";
+    pausedRef.current = next; setPausedState(next);
+    if (next) { Object.assign(input.current, { fire: false, touchFire: false, touchBoost: false, stick: null }); input.current.keys.clear(); }
+  }, []);
+  const onPadRef = useRef(onPad);
+  useEffect(() => { onPadRef.current = onPad; }, [onPad]);
   const input = useRef({ x: 0, y: 0, seen: false, fire: false, missile: false, keys: new Set(), touchBoost: false, touchFire: false, stick: null });
 
   useEffect(() => {
@@ -47,19 +65,25 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled }) 
     const tick = (now) => {
       const dt = Math.min(0.05, (now - previous) / 1000); previous = now;
       const state = stateRef.current, io = input.current, keys = io.keys;
+      const pad = typeof navigator !== "undefined" && navigator.getGamepads ? Array.from(navigator.getGamepads()).find((q) => q && q.connected) : null;
+      const padIn = pad ? readPad(pad, io.padPrev || {}) : null;
+      if (padIn) { io.padPrev = padIn.now; if (padIn.start) onPadRef.current?.("start"); if (padIn.view) onPadRef.current?.("view"); }
+      if (pausedRef.current) { frame = requestAnimationFrame(tick); return; }
       const kx = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);
       const ky = (keys.has("arrowdown") || keys.has("s") ? 1 : 0) - (keys.has("arrowup") || keys.has("w") ? 1 : 0);
       const st = io.stick, stickR = STICK_RADIUS;
-      const steer = kx || ky ? { ix: kx, iy: ky } : st ? { ix: Math.max(-1, Math.min(1, (st.x - st.ox) / stickR)), iy: Math.max(-1, Math.min(1, (st.y - st.oy) / stickR)) }
+      const padSteer = padIn && Math.hypot(padIn.ix, padIn.iy) > 0.12;
+      const steer = kx || ky ? { ix: kx, iy: ky } : padSteer ? { ix: padIn.ix, iy: padIn.iy } : st ? { ix: Math.max(-1, Math.min(1, (st.x - st.ox) / stickR)), iy: Math.max(-1, Math.min(1, (st.y - st.oy) / stickR)) }
         : io.seen ? steerFromPointer(io.x, io.y, size.width, size.height) : { ix: 0, iy: 0 };
-      const boost = keys.has("shift") || io.touchBoost;
-      const { events } = stepGame(state, { ix: steer.ix, iy: steer.iy, fire: io.fire || io.touchFire || keys.has(" "), boost, missile: io.missile }, dt);
+      const boost = keys.has("shift") || io.touchBoost || Boolean(padIn?.now.boost);
+      const { events } = stepGame(state, { ix: steer.ix, iy: steer.iy, fire: io.fire || io.touchFire || keys.has(" ") || Boolean(padIn?.now.fire), boost, missile: io.missile || Boolean(padIn?.missile) }, dt);
       io.missile = false;
       for (const e of events) {
         audio.play(e.type, { streak: state.streak });
         if (e.type === "wave") setToast({ text: e.boss ? "FLAGSHIP INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : `WAVE ${e.wave}`, at: now });
         else if (e.type === "clear") setToast({ text: "SKY CLEAR", at: now });
         else if (e.type === "won") setToast({ text: "MISSION COMPLETE", at: now });
+        else if (e.type === "pickup") setToast({ text: e.kind === "repair" ? "HULL REPAIRED" : e.kind === "missiles" ? "MISSILES +2" : "OVERDRIVE · GUNS ×2", at: now });
       }
       const playing = state.phase === "playing";
       intensity += ((playing ? Math.min(1, 0.3 + hostileCount(state) * 0.09 + state.streak * 0.1) : 0) - intensity) * Math.min(1, dt * 1.2);
@@ -104,15 +128,18 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled }) 
     };
     const onKeyUp = (e) => input.current.keys.delete(e.key.toLowerCase());
     const release = () => { Object.assign(input.current, { fire: false, touchFire: false, touchBoost: false, stick: null }); input.current.keys.clear(); };
+    // leaving the tab or window mid-run pauses it instead of letting the AI keep shooting
+    const onHidden = () => { if (document.hidden && playing()) setPaused(true); };
+    const onBlur = () => { release(); if (playing()) setPaused(true); };
     window.addEventListener("pointermove", onMove); window.addEventListener("pointerdown", onDown); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
-    window.addEventListener("contextmenu", onMenu); window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp); window.addEventListener("blur", release);
+    window.addEventListener("contextmenu", onMenu); window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp); window.addEventListener("blur", onBlur); document.addEventListener("visibilitychange", onHidden);
     return () => {
       cancelAnimationFrame(frame); observer.disconnect();
       window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerdown", onDown); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
-      window.removeEventListener("contextmenu", onMenu); window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); window.removeEventListener("blur", release);
+      window.removeEventListener("contextmenu", onMenu); window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); window.removeEventListener("blur", onBlur); document.removeEventListener("visibilitychange", onHidden);
       world.dispose(); audio.dispose(); worldRef.current = null; audioRef.current = null;
     };
-  }, [canvasRef, overlayRef]);
+  }, [canvasRef, overlayRef, setPaused]);
 
   useEffect(() => { worldRef.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
   useEffect(() => { audioRef.current?.setEnabled(soundEnabled); }, [soundEnabled]);
@@ -120,8 +147,13 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled }) 
   const start = useCallback((aircraftId, mission = -1) => {
     audioRef.current?.unlock();
     input.current.keys.clear(); Object.assign(input.current, { fire: false, missile: false, touchFire: false, touchBoost: false, stick: null });
+    pausedRef.current = false; setPausedState(false);
     startRun(stateRef.current, aircraftId, mission);
     setHud(snapshot(stateRef.current));
+  }, []);
+  const quit = useCallback(() => {
+    pausedRef.current = false; setPausedState(false);
+    abortRun(stateRef.current); setHud(snapshot(stateRef.current));
   }, []);
   const toggleView = useCallback(() => setChase((value) => !value), []);
   const touch = useRef({
@@ -129,5 +161,5 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled }) 
     boost: (on) => { input.current.touchBoost = on; },
     missile: () => { input.current.missile = true; },
   }).current;
-  return { hud, toast, start, chase, toggleView, touch };
+  return { hud, toast, start, chase, toggleView, touch, paused, setPaused, quit };
 }

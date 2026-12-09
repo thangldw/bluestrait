@@ -33,3 +33,11 @@ test("title sheet offers the campaign missions, survival and touch help; the HUD
   assert.match(hud, /TouchControls/);
   assert.match(hud, /aria-label="Flagship"/);
 });
+
+const pause = await readFile(new URL("../src/ui/PauseMenu.jsx", import.meta.url), "utf8");
+test("pause menu is a labelled modal with resume, restart and quit; title shows stars and gamepad help", () => {
+  assert.match(pause, /role="dialog"/); assert.match(pause, /aria-modal="true"/);
+  for (const label of ["Resume", "Restart", "Quit to title"]) assert.match(pause, new RegExp(label));
+  assert.match(overlays, /of 3 stars/); assert.match(overlays, /Gamepad/);
+  assert.match(hud, /OVERDRIVE/);
+});

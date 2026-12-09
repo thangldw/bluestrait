@@ -11,5 +11,7 @@ export const CFG = {
   maxAttackers: 1, breakDistance: 75,
   maxEnemies: 10, waveDelay: 2.6, waveRepair: 30,
   ship: { hull: 140, speed: 11 }, boss: { hull: 420, speed: 102, turn: 0.9 }, shipY: 3, flakRange: 480, flakBurst: 3, bossBurst: 9,
+  // pickups: dropped by aces, ships, the flagship and every third kill; the kind is whatever the player needs most
+  maxPickups: 6, pickupEvery: 3, pickupLife: 16, pickupRadius: 26, pickupY: 40, repairPickup: 35, missilePickup: 2, overdriveTime: 8, overdriveDamage: 2,
   killScore: 100, shipScore: 150, bossScore: 1200, missionBonus: 500, aceScore: 250, gunBonus: 25, streakStep: 0.25, streakWindow: 6,
 };

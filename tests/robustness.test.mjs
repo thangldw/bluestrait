@@ -53,7 +53,7 @@ test("pointer steering is centred, proportional and clamped, even far outside th
 
 test("the HUD snapshot carries what the interface shows", () => {
   const snap = snapshot(startRun(createGameState(4), 3));
-  assert.deepEqual(snap, { phase: "playing", score: 0, wave: 0, waveSize: 0, hostile: 0, kills: 0, hull: 130, hullMax: 130, missiles: 4, aircraftId: 3, mission: -1, missionWaves: 0, ships: 0, boss: -1 });
+  assert.deepEqual(snap, { phase: "playing", score: 0, wave: 0, waveSize: 0, hostile: 0, kills: 0, hull: 130, hullMax: 130, missiles: 4, aircraftId: 3, mission: -1, missionWaves: 0, ships: 0, boss: -1, overdrive: 0, stars: 0 });
 });
 
 test("HUD publishing is throttled but changes a player would notice publish at once", () => {

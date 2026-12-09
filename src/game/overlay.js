@@ -6,6 +6,9 @@ const HUD = "90,255,170", FONT = '"Barlow Condensed", sans-serif';
 
 // Helmet symbology, target markers, the radar scope and (in cockpit view) the canopy, drawn on a 2D canvas over the scene.
 // `proj.point(x, y, z)` and `proj.dir(dx, dy, dz)` return CSS-pixel screen positions from the renderer.
+const PICKUP_HUD = { repair: "110,240,160", missiles: "255,209,102", overdrive: "56,225,255" };
+const PICKUP_LABEL = { repair: "REPAIR", missiles: "MISSILES", overdrive: "OVERDRIVE" };
+
 export function drawOverlay(g, size, state, view, proj, pointer) {
   const dp = size.dpr, W = size.width * dp, H = size.height * dp, cx = W / 2, cy = H / 2;
   g.clearRect(0, 0, W, H);
@@ -16,6 +19,15 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
   g.lineWidth = 1.5 * dp; g.textAlign = "center"; g.textBaseline = "middle"; text(13);
   g.shadowColor = "rgba(0,12,10,.85)"; g.shadowBlur = 4 * dp;   // dark edge so the symbology reads against bright sky
   if (playing) {
+    // pickups: a coloured diamond and what it gives, only while on screen
+    for (const k of state.pickups) {
+      if (!k.alive) continue;
+      const s = at(proj.point(k.x, k.y, k.z)); if (!s.on) continue;
+      const col = PICKUP_HUD[k.kind], r = 9 * dp;
+      g.strokeStyle = `rgba(${col},.95)`; g.fillStyle = `rgba(${col},.95)`;
+      g.beginPath(); g.moveTo(s.x, s.y - r); g.lineTo(s.x + r, s.y); g.lineTo(s.x, s.y + r); g.lineTo(s.x - r, s.y); g.closePath(); g.stroke();
+      text(11, 700); g.fillText(PICKUP_LABEL[k.kind], s.x, s.y + r + 9 * dp); text(13);
+    }
     // pitch ladder: lines of constant elevation ahead of the nose, so they tilt and slide exactly as the horizon does
     g.strokeStyle = `rgba(${HUD},.75)`; g.fillStyle = `rgba(${HUD},.9)`;
     const dirAt = (yaw, el) => at(proj.dir(Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)));

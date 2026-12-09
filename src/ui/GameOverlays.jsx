@@ -22,12 +22,13 @@ function Hangar({ selected, onSelect }) {
   );
 }
 
-function Missions({ mission, onChange, unlocked }) {
+function Missions({ mission, onChange, unlocked, stars }) {
   return (
     <div className="missions" role="group" aria-label="Choose a mission">
       {MISSIONS.map((m, i) => (
         <button key={m.id} type="button" className="mission" aria-pressed={mission === i} disabled={i >= unlocked} onClick={() => onChange(i)}>
           <small>{i < unlocked ? `MISSION ${i + 1}` : "LOCKED"}</small><b>{m.name}</b>
+          {i < unlocked && <span className="stars" aria-label={`${stars?.[i] ?? 0} of 3 stars`}>{[0, 1, 2].map((k) => <i key={k} className={k < (stars?.[i] ?? 0) ? "on" : ""}>★</i>)}</span>}
         </button>
       ))}
       <button type="button" className="mission survival" aria-pressed={mission === -1} onClick={() => onChange(-1)}>
@@ -46,7 +47,7 @@ function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionC
   );
 }
 
-export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
+export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
@@ -57,6 +58,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
         {ended ? (
           <>
             <div className="eyebrow">{won ? `MISSION COMPLETE · ${MISSIONS[hud.mission].name.toUpperCase()}` : "SHOT DOWN"}{newBest ? " · NEW BEST" : ""}</div>
+            {won && <div className="stars big" aria-label={`${hud.stars} of 3 stars`}>{[0, 1, 2].map((k) => <i key={k} className={k < hud.stars ? "on" : ""}>★</i>)}</div>}
             <h2>{finale ? "The strait is yours" : `${hud.kills} ${hud.kills === 1 ? "target" : "targets"} down`}</h2>
             <div className="results">
               <div><small>SCORE</small><b>{hud.score.toLocaleString("en-US")}</b></div>
@@ -72,7 +74,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
             <p>Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.</p>
           </>
         )}
-        <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} />
+        <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} stars={stars} />
         <p className="brief">{brief}</p>
         <Hangar selected={aircraftId} onSelect={onAircraftChange} />
         {touchUi ? (
@@ -89,6 +91,8 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
           <span><kbd>Right-click / E</kbd>missile</span>
           <span><kbd>Shift</kbd>afterburner</span>
           <span><kbd>V</kbd>cockpit / chase view</span>
+          <span><kbd>Esc</kbd>pause</span>
+          <span><kbd>Gamepad</kbd>stick · A/RT guns · B/RB missile · LT burner · Start pause</span>
         </div>
         )}
         <div className="foot">
