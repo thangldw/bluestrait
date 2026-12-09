@@ -1,5 +1,6 @@
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
 import { MISSIONS } from "../game/missions.js";
+import { PilotPanel } from "./PilotPanel.jsx";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
 
@@ -47,7 +48,7 @@ function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionC
   );
 }
 
-export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
+export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
@@ -74,6 +75,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
             <p>Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.</p>
           </>
         )}
+        {profile && <PilotPanel profile={profile} lastRun={ended ? lastRun : null} />}
         <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} stars={stars} />
         <p className="brief">{brief}</p>
         <Hangar selected={aircraftId} onSelect={onAircraftChange} />

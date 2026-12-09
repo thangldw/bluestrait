@@ -41,3 +41,10 @@ test("pause menu is a labelled modal with resume, restart and quit; title shows 
   assert.match(overlays, /of 3 stars/); assert.match(overlays, /Gamepad/);
   assert.match(hud, /OVERDRIVE/);
 });
+
+const pilot = await readFile(new URL("../src/ui/PilotPanel.jsx", import.meta.url), "utf8");
+test("pilot panel exposes rank progress and medals accessibly; HUD has streak callouts and medal toasts", () => {
+  assert.match(pilot, /aria-label="Experience to next rank"/); assert.match(pilot, /Locked: /);
+  assert.match(hud, /streak-callout/); assert.match(hud, /medal-toast/);
+  assert.match(overlays, /<PilotPanel/);
+});
