@@ -5,6 +5,7 @@ import { MISSIONS } from "./game/missions.js";
 import { GameHud } from "./ui/GameHud.jsx";
 import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
+import { cleanProfile, earnedMedals, MEDALS, rankFor, xpForScore } from "./game/progress.js";
 import { readStore, writeStore } from "./storage.js";
 import { shouldIgnoreKey } from "./input.js";
 
@@ -15,6 +16,7 @@ const storedUnlocked = () => { const n = Number(readStore("strait-campaign", 1))
 const storedStars = () => {
   try { const v = JSON.parse(readStore("strait-stars", "[]")); return MISSIONS.map((_, i) => (Number.isInteger(v?.[i]) ? Math.min(3, Math.max(0, v[i])) : 0)); } catch { return MISSIONS.map(() => 0); }
 };
+const storedProfile = () => { try { return cleanProfile(JSON.parse(readStore("strait-pilot", "{}"))); } catch { return cleanProfile(null); } };
 const coarsePointer = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 export function App() {
@@ -31,7 +33,10 @@ export function App() {
   // gamepad buttons that act outside the flight model: Start takes off, pauses or resumes; Y toggles the view
   const padRef = useRef(null);
   const onPad = (command) => padRef.current?.(command);
-  const { hud, toast, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad });
+  const [profile, setProfile] = useState(storedProfile);
+  const [lastRun, setLastRun] = useState(null);
+  const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
+  const { hud, toast, callout, runRef, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad });
   padRef.current = (command) => {
     if (command === "view") toggleView();
     else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else start(aircraftId, mission); }
@@ -52,6 +57,24 @@ export function App() {
       const next = current.slice(); next[hud.mission] = hud.stars; writeStore("strait-stars", JSON.stringify(next)); return next;
     });
   }, [hud.phase, hud.mission, hud.stars]);
+  // medals unlock the moment they are earned; XP is banked when the run ends
+  useEffect(() => {
+    if (hud.phase !== "playing" && hud.phase !== "over" && hud.phase !== "won") return;
+    const run = { ...runRef.current, wave: Math.max(runRef.current.wave, hud.wave) };
+    const fresh = earnedMedals(run, profile.medals);
+    if (fresh.length === 0) return;
+    const next = { ...profile, medals: [...profile.medals, ...fresh] };
+    setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
+    setLastRun((current) => ({ xp: current?.xp ?? 0, rankUp: current?.rankUp ?? false, medals: [...(current?.medals ?? []), ...fresh] }));
+    setMedalToast({ text: `MEDAL · ${MEDALS.find((m) => m.id === fresh[0]).name.toUpperCase()}`, at: performance.now() });
+  }, [hud.phase, hud.kills, hud.wave, hud.stars, profile, runRef]);
+  useEffect(() => {
+    if (hud.phase === "playing" && hud.score === 0) setLastRun(null);
+    if (hud.phase !== "over" && hud.phase !== "won") return;
+    const gain = xpForScore(hud.score), next = { ...profile, xp: profile.xp + gain };
+    setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
+    setLastRun((run) => ({ medals: run?.medals ?? [], xp: gain, rankUp: rankFor(next.xp).index > rankFor(profile.xp).index }));
+  }, [hud.phase]);   // eslint-disable-line react-hooks/exhaustive-deps -- bank once per run end, with that moment's score and profile
   useEffect(() => {
     if (hud.phase !== "over" && hud.phase !== "won") return;
     setBest((current) => { const next = Math.max(current, hud.score); writeStore("strait-best", next); return next; });
@@ -76,7 +99,7 @@ export function App() {
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
       <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => start(aircraftId, hud.mission)} onQuit={quit} />
-      <GameHud hud={hud} toast={toast} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
+      <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
         hud={hud}
         best={best}
@@ -85,6 +108,8 @@ export function App() {
         onMissionChange={setMission}
         unlocked={unlocked}
         stars={stars}
+        profile={profile}
+        lastRun={lastRun}
         touchUi={touchUi}
         aircraftId={aircraftId}
         onAircraftChange={setAircraftId}

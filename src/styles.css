@@ -191,3 +191,45 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .pause-hint { margin: 0; font-size: 12px; color: var(--dim); }
 .pause-hint kbd { font: 600 12px var(--display); color: var(--ink); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 .game.is-paused .touch-controls { display: none; }
+
+/* pilot record, medals, streak callouts */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pilot { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line);
+  background: linear-gradient(120deg, rgba(124, 92, 255, 0.14), rgba(56, 225, 255, 0.08) 60%, rgba(255, 209, 102, 0.08)); }
+.pilot-rank { display: grid; grid-template-columns: auto auto 1fr auto; gap: 12px; align-items: center; }
+.rank-badge { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; font-size: 13px; letter-spacing: -1px; color: #06121f;
+  background: conic-gradient(from 210deg, var(--gold), #fff3c4, var(--gold), #c58b1d, var(--gold)); box-shadow: 0 0 18px rgba(255, 209, 102, 0.45); }
+.pilot-rank small { font: 600 11px var(--display); letter-spacing: 0.16em; color: var(--dim); }
+.pilot-rank b { display: block; font: 700 24px/1 var(--display); letter-spacing: 0.04em; }
+.pilot-xp { display: grid; gap: 4px; min-width: 0; }
+.pilot-xp .track i { background: linear-gradient(90deg, var(--violet), var(--accent), var(--gold)); }
+.xp-gain { font: 700 15px var(--display); letter-spacing: 0.12em; color: var(--gold); animation: xp-pop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.medals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.medal { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); opacity: 0.45; min-width: 0; }
+.medal > span[aria-hidden] { font-size: 18px; line-height: 1; }
+.medal small { font: 600 10px var(--display); letter-spacing: 0.06em; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.medal.owned { opacity: 1; border-color: rgba(255, 209, 102, 0.55); background: rgba(255, 209, 102, 0.1); }
+.medal.owned > span[aria-hidden] { color: var(--gold); text-shadow: 0 0 10px rgba(255, 209, 102, 0.6); }
+.medal.fresh { animation: medal-in 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both; box-shadow: 0 0 0 2px var(--gold), 0 0 22px rgba(255, 209, 102, 0.5); }
+.streak-callout {
+  position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); pointer-events: none; z-index: 6;
+  font: 800 clamp(34px, 6vw, 64px)/1 var(--display); letter-spacing: 0.08em; font-style: italic;
+  background: linear-gradient(90deg, #fff, var(--gold) 40%, #ff8a3d); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(255, 138, 61, 0.55)); animation: callout 1.4s ease-out both;
+}
+.medal-toast {
+  position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); pointer-events: none; z-index: 6; padding: 10px 18px; border-radius: 999px;
+  font: 700 16px var(--display); letter-spacing: 0.16em; color: #06121f; background: linear-gradient(90deg, var(--gold), #fff3c4);
+  box-shadow: 0 8px 30px rgba(255, 209, 102, 0.45); animation: medal-toast 2.6s ease-out both;
+}
+@keyframes callout { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); } 25% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
+@keyframes medal-toast { 0% { opacity: 0; transform: translate(-50%, 20px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+@keyframes medal-in { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes xp-pop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (max-width: 760px) {
+  .medals { grid-template-columns: repeat(5, 1fr); }
+  .pilot-rank { grid-template-columns: auto 1fr; }
+  .pilot-xp, .xp-gain { grid-column: 1 / -1; }
+}
+.reduced-motion .streak-callout, .reduced-motion .medal-toast, .reduced-motion .medal.fresh, .reduced-motion .xp-gain { animation-duration: 0.01s; }
+@media (prefers-reduced-motion: reduce) { .streak-callout, .medal-toast, .medal.fresh, .xp-gain { animation-duration: 0.01s; } }

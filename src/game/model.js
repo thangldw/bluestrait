@@ -108,7 +108,7 @@ function damageEnemy(state, e, amount, byMissile, events) {
   state.kills++; state.streak++; state.streakT = CFG.streakWindow;
   const base = e.boss ? CFG.bossScore : e.ground ? CFG.shipScore : e.ace ? CFG.aceScore : CFG.killScore;
   state.score += (base + (byMissile ? 0 : CFG.gunBonus)) * (1 + (state.streak - 1) * CFG.streakStep);
-  events.push({ type: "kill", x: e.x, y: e.y, z: e.z, ace: e.ace, boss: e.boss, ground: e.ground });
+  events.push({ type: "kill", x: e.x, y: e.y, z: e.z, ace: e.ace, boss: e.boss, ground: e.ground, byMissile, score: Math.round((base + (byMissile ? 0 : CFG.gunBonus)) * (1 + (state.streak - 1) * CFG.streakStep)) });
   if (state.phase === "playing") dropPickup(state, e);
   if (hostileCount(state) > 0) return;
   const mission = MISSIONS[state.mission];

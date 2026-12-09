@@ -5,6 +5,7 @@ import { createWorld } from "./world.js";
 import { drawOverlay } from "./overlay.js";
 import { shouldPublish, snapshot } from "./publish.js";
 import { shouldIgnoreKey, steerFromPointer } from "../input.js";
+import { foldEvents, newRun } from "./progress.js";
 
 const STICK_RADIUS = 70;
 function drawStick(g, dp, st, r) {
@@ -23,6 +24,21 @@ export function readPad(pad, prev) {
   return { ix: pad.axes[0] ?? 0, iy: pad.axes[1] ?? 0, now, missile: edge("missile"), view: edge("view"), start: edge("start") };
 }
 
+// Floating "+250" score numbers and pickup labels that rise from where they happened, drawn over the HUD.
+function drawPopups(g, size, popups, proj, dt) {
+  const dp = size.dpr;
+  g.save(); g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = "rgba(0,12,10,.9)"; g.shadowBlur = 6 * dp;
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const q = popups[i]; q.t += dt;
+    if (q.t > 1.3) { popups.splice(i, 1); continue; }
+    const s = proj.point(q.x, q.y + q.t * 18, q.z); if (!s.on) continue;
+    const a = Math.min(1, (1.3 - q.t) * 3), grow = 1 + Math.max(0, 0.25 - q.t) * 2;
+    g.globalAlpha = a; g.fillStyle = q.color; g.font = `800 ${Math.round((q.big ? 30 : 19) * grow * dp)}px "Barlow Condensed", system-ui, sans-serif`;
+    g.fillText(q.text, s.x * dp, s.y * dp - 22 * dp);
+  }
+  g.restore();
+}
+
 const FLIGHT_KEYS = ["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", " ", "shift", "e", "f"];
 
 export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad }) {
@@ -30,6 +46,10 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   if (!stateRef.current) stateRef.current = createGameState((Math.random() * 0xffffffff) >>> 0);
   const [hud, setHud] = useState(() => snapshot(stateRef.current));
   const [toast, setToast] = useState({ text: "", at: 0 });
+  const [callout, setCallout] = useState({ text: "", at: 0 });
+  const runRef = useRef(newRun());
+  const reducedRef = useRef(reducedMotion);
+  useEffect(() => { reducedRef.current = reducedMotion; }, [reducedMotion]);
   const [chase, setChase] = useState(true);
   const chaseRef = useRef(chase);
   useEffect(() => { chaseRef.current = chase; }, [chase]);
@@ -61,9 +81,11 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     const observer = new ResizeObserver(resize); observer.observe(canvas); resize();
     const proj = { point: world.project, dir: world.projectDir };
 
-    let frame = 0, previous = performance.now(), published = null, lastPublish = 0, intensity = 0;
+    let frame = 0, previous = performance.now(), published = null, lastPublish = 0, intensity = 0, slowUntil = 0;
+    const popups = [];
     const tick = (now) => {
-      const dt = Math.min(0.05, (now - previous) / 1000); previous = now;
+      // a short slow-motion beat after the flagship falls or a mission is won
+      const dt = Math.min(0.05, (now - previous) / 1000) * (now < slowUntil ? 0.3 : 1); previous = now;
       const state = stateRef.current, io = input.current, keys = io.keys;
       const pad = typeof navigator !== "undefined" && navigator.getGamepads ? Array.from(navigator.getGamepads()).find((q) => q && q.connected) : null;
       const padIn = pad ? readPad(pad, io.padPrev || {}) : null;
@@ -78,12 +100,17 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
       const boost = keys.has("shift") || io.touchBoost || Boolean(padIn?.now.boost);
       const { events } = stepGame(state, { ix: steer.ix, iy: steer.iy, fire: io.fire || io.touchFire || keys.has(" ") || Boolean(padIn?.now.fire), boost, missile: io.missile || Boolean(padIn?.missile) }, dt);
       io.missile = false;
+      const streakCall = foldEvents(runRef.current, events);
+      if (streakCall) setCallout({ text: streakCall, at: now });
       for (const e of events) {
+        if (e.type === "kill") {
+          popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: `+${e.score ?? 100}`, big: e.boss, color: e.boss ? "#ffd166" : e.ace ? "#ff9ab0" : "#f2f6fa" });
+          if ((e.boss || state.phase === "won") && !reducedRef.current) slowUntil = now + 1100;
+        } else if (e.type === "pickup") popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: e.kind === "repair" ? "+HULL" : e.kind === "missiles" ? "+2 MSL" : "OVERDRIVE", color: e.kind === "repair" ? "#6ef0a0" : e.kind === "missiles" ? "#ffd166" : "#38e1ff" });
         audio.play(e.type, { streak: state.streak });
         if (e.type === "wave") setToast({ text: e.boss ? "FLAGSHIP INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : `WAVE ${e.wave}`, at: now });
         else if (e.type === "clear") setToast({ text: "SKY CLEAR", at: now });
         else if (e.type === "won") setToast({ text: "MISSION COMPLETE", at: now });
-        else if (e.type === "pickup") setToast({ text: e.kind === "repair" ? "HULL REPAIRED" : e.kind === "missiles" ? "MISSILES +2" : "OVERDRIVE · GUNS ×2", at: now });
       }
       const playing = state.phase === "playing";
       intensity += ((playing ? Math.min(1, 0.3 + hostileCount(state) * 0.09 + state.streak * 0.1) : 0) - intensity) * Math.min(1, dt * 1.2);
@@ -91,6 +118,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
       const view = { chase: chaseRef.current, boost };
       world.render(state, events, view, dt);
       drawOverlay(g, size, state, view, proj, io.seen ? io : null);
+      if (popups.length) drawPopups(g, size, popups, proj, dt);
       if (st && playing) drawStick(g, size.dpr, st, stickR);
       const next = snapshot(state);
       if (shouldPublish(published, next, events, now, lastPublish)) { published = next; lastPublish = now; setHud(next); }
@@ -149,6 +177,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     input.current.keys.clear(); Object.assign(input.current, { fire: false, missile: false, touchFire: false, touchBoost: false, stick: null });
     pausedRef.current = false; setPausedState(false);
     startRun(stateRef.current, aircraftId, mission);
+    runRef.current = newRun(stateRef.current.mission); setCallout({ text: "", at: 0 });
     setHud(snapshot(stateRef.current));
   }, []);
   const quit = useCallback(() => {
@@ -161,5 +190,5 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     boost: (on) => { input.current.touchBoost = on; },
     missile: () => { input.current.missile = true; },
   }).current;
-  return { hud, toast, start, chase, toggleView, touch, paused, setPaused, quit };
+  return { hud, toast, callout, runRef, start, chase, toggleView, touch, paused, setPaused, quit };
 }
