@@ -207,3 +207,51 @@ test("survival mode ignores missions and never reports a win", () => {
   const s = startRun(createGameState(6), 0, 99);
   assert.equal(s.mission, -1);
 });
+
+import { abortRun, starsFor } from "../src/game/model.js";
+import { readPad } from "../src/game/useGame.js";
+
+const killAt = (s, i, extra = {}) => {
+  const p = s.player, e = s.enemies[i];
+  Object.assign(e, { alive: true, hp: 0.5, max: 36, speed: 0, turn: 0, ground: false, ace: false, boss: false, x: p.x + p.fx * 150, y: p.y, z: p.z + p.fz * 150, ...extra });
+};
+
+test("an ace kill drops the pickup the player needs, and flying through it applies it", () => {
+  const s = emptyRun(), p = s.player; p.hull = s.tune.hull * 0.3; s.pause = 1e9; s.tune = { ...s.tune, speed: 0, boost: 0 }; p.speed = 0;
+  killAt(s, 0, { ace: true });
+  const ev = run(s, { ...idle, fire: true }, 1.5);
+  assert.ok(ev.some((e) => e.type === "kill"));
+  const k = s.pickups.find((q) => q.alive); assert.ok(k); assert.equal(k.kind, "repair");
+  const before = p.hull; Object.assign(p, { x: k.x, y: k.y, z: k.z });
+  const got = run(s, idle, DT * 2);
+  assert.ok(got.some((e) => e.type === "pickup" && e.kind === "repair"));
+  assert.ok(p.hull >= Math.min(s.tune.hull, before + CFG.repairPickup) - 1);
+  assert.ok(!s.pickups.some((q) => q.alive));
+});
+
+test("overdrive doubles gun damage until it runs out; pickups expire", () => {
+  const s = emptyRun(), p = s.player; s.pause = 1e9;
+  s.pickups[0] = { alive: true, kind: "overdrive", x: p.x, y: p.y, z: p.z, life: 5 };
+  run(s, idle, DT * 2);
+  assert.ok(p.overT > CFG.overdriveTime - 0.1);
+  run(s, idle, CFG.overdriveTime + 0.2); assert.equal(p.overT, 0);
+  s.pickups[1] = { alive: true, kind: "missiles", x: p.x + 5000, y: p.y, z: p.z, life: 0.5 };
+  run(s, idle, 1); assert.equal(s.pickups[1].alive, false);
+});
+
+test("a won mission is rated by remaining hull and quitting returns to the title", () => {
+  assert.equal(starsFor(100, 100), 3); assert.equal(starsFor(50, 100), 2); assert.equal(starsFor(10, 100), 1);
+  const s = startRun(createGameState(3), 2, 0);
+  s.player.missiles = 1; abortRun(s);
+  assert.equal(s.phase, "title"); assert.equal(s.aircraftId, 2); assert.equal(s.mission, -1);
+  assert.ok(!s.pickups.some((k) => k.alive));
+});
+
+test("gamepad buttons map to actions and fire edges once", () => {
+  const btn = (on) => ({ pressed: on, value: on ? 1 : 0 });
+  const pad = { axes: [0.5, -0.25], buttons: Array.from({ length: 16 }, (_, i) => btn(i === 7 || i === 1 || i === 9)) };
+  const a = readPad(pad, {});
+  assert.deepEqual([a.ix, a.iy, a.now.fire, a.now.boost, a.missile, a.start], [0.5, -0.25, true, false, true, true]);
+  const b = readPad(pad, a.now);
+  assert.equal(b.missile, false); assert.equal(b.start, false); assert.equal(b.now.fire, true);
+});

@@ -45,6 +45,7 @@ export function createFlightAudio() {
     missile() { hiss(ctx.currentTime, 0.7, 0.2, "bandpass", 800); },
     wave() { tone("sine", 600, ctx.currentTime, 0.002, 0.2, 0.1, 4000, true); },
     clear() { stab = true; },
+    pickup() { const t = ctx.currentTime; tone("sine", 880, t, 0.002, 0.12, 0.12, 6000, true); tone("sine", 1320, t + 0.08, 0.002, 0.16, 0.12, 6000, true); },
     over() { const t = ctx.currentTime; hiss(t, 1.2, 0.55, "lowpass", 600); tone("sine", 80, t, 0.005, 0.9, 0.5, 260, false).frequency.exponentialRampToValueAtTime(24, t + 0.8); },
   };
   return {

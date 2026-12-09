@@ -1,34 +1,50 @@
 # Blue Strait
 
-Blue Strait is a browser air-combat game built with React, Three.js, and Vite. Pick an F-35, J-35, Su-57 or KF-21 and fly a five-mission campaign (fighters, aces, flak-armed patrol ships and a flagship boss) or the endless Survival mode over an island strait. It replaces the earlier three-lane runner (this repository was formerly `neon-glider`).
+Browser air-combat game over an island strait, built with React, Three.js and Vite. Play: <https://thangldw.github.io/bluestrait/>
 
-Controls: the nose follows the mouse cursor (or `W` `A` `S` `D` / arrow keys). Guns fire on their own when a target is under the cross, or with a click / `Space`. Right-click or `E` fires a missile once the diamond locks. `Shift` is the afterburner, `V` switches between chase and cockpit view, `M` toggles sound. Reduced motion is available from the title screen. On touch screens, drag with the left thumb to steer and use the on-screen GUNS, MSL and BURNER buttons. Campaign progress is kept in `localStorage`.
+Pick an F-35, J-35, Su-57 or KF-21, then fly either the five-mission campaign or the endless Survival mode.
 
-## Requirements
+- **Campaign**: fighters, aces, patrol ships with flak guns, and a flagship boss in the last mission. Winning a mission unlocks the next one. Each win is rated 1–3 stars by how much hull you have left, and only your best rating per mission is kept.
+- **Survival**: waves keep coming and get harder each time. Your best score is saved.
+- **Pickups**: aces, ships, the flagship and every third kill drop a crystal. Fly through it to get whatever you need most at that moment: repair, two more missiles, or overdrive (gun damage doubled for 8 s).
+- **Pause**: press `Esc` / `P`, or the gamepad's Start. A run also pauses on its own when you switch tabs or windows.
 
-Use Node.js 22.12+ or Node.js 24 with the committed npm lockfile for Vite 8. The game is static: no account system, backend, cloud saves or leaderboard is claimed.
+Progress, stars, best score and settings are saved in the browser (`localStorage`) only. There is no account, backend or leaderboard.
 
-## Local development
+## Controls
+
+| Action | Mouse / keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Steer | Cursor, or `WASD` / arrows | Drag with the left thumb | Left stick |
+| Guns | Fire on their own when a target is under the cross; or click / `Space` | Same, or hold GUNS | A / RT |
+| Missile (once locked) | Right-click / `E` | MSL | B / RB |
+| Afterburner | `Shift` | Hold BURNER | LB / LT |
+| Chase / cockpit view | `V` | View button | Y |
+| Pause | `Esc` / `P` | Leaving the app | Start (on the title screen, Start takes off) |
+| Sound | `M` | Title settings | – |
+
+Reduced motion is on the title screen.
+
+## Development
+
+Requires Node.js 22.12+ or 24 and the committed lockfile.
 
 ```bash
 npm ci
-npm test
+npm test       # builds first, then runs node --test tests/*.test.mjs
 npm run dev
 ```
 
 ## Release
 
 ```bash
-npm run build
 npm run deploy
 ```
 
-`npm run deploy` runs the `predeploy` test/build gate and publishes `dist/client` to the `gh-pages` branch. Keep this deployment branch; it is not a stale feature branch. Verify the Pages build and the live game after publication. A dependency-only change can produce an identical artifact and therefore no new gh-pages commit.
+This runs the test/build gate, then publishes `dist/client` to the `gh-pages` branch, which GitHub Pages serves. Keep `gh-pages`; it is the deployment branch. Once it is published, check that the live page loads the new `assets/index-*.js`. A change that only touches dependencies can build to an identical artifact, in which case no new `gh-pages` commit is made.
 
-Live: <https://thangldw.github.io/bluestrait/>
-
-Design and module overview: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+How the code is organised: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## License
 
-Released under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for scope.
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for scope.

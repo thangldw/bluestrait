@@ -19,7 +19,7 @@ function makeRng(state) {
 }
 function newPlayer(tune) {
   return { x: 0, y: 210, z: 520, fx: 0, fy: 0, fz: -1, yaw: 0, pitch: 0, bank: 0, speed: tune.speed, hull: tune.hull, missiles: CFG.missiles, reloadT: 0, fireT: 0, gunSide: 1,
-    lock: -1, lockT: 0, tickT: 0, hurtT: 99, dmgAngle: 0, dmgT: 99 };
+    lock: -1, lockT: 0, tickT: 0, hurtT: 99, dmgAngle: 0, dmgT: 99, overT: 0 };
 }
 const newEnemy = (i) => ({ alive: false, type: i % 4, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, dx: 0, dy: 0, dz: 1, wx: 0, wy: 200, wz: 0, bx: 1, by: 0, bz: 0, lx: 0, ly: 0, lz: 0,
   speed: CFG.enemy.speed, turn: CFG.enemy.turn, hp: 0, max: 1, ace: false, ground: false, boss: false, mode: "flank", modeT: 0, fireT: 1, burst: 0, bank: 0, phase: i * 1.7 });
@@ -29,7 +29,8 @@ export function createGameState(seed, aircraftId = 0) {
   const state = { phase: "title", seed: (seed >>> 0) || 1, t: 0, aircraftId, tune, mission: -1, wave: 0, waveSize: 0, pause: 0, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0,
     player: newPlayer(tune), enemies: Array.from({ length: CFG.maxEnemies }, (_, i) => newEnemy(i)),
     bullets: Array.from({ length: MAX_BULLETS }, () => ({ alive: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, hostile: false })), bulletNext: 0,
-    missiles: Array.from({ length: MAX_MISSILES }, () => ({ alive: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, target: -1, life: 0, speed: 0 })) };
+    missiles: Array.from({ length: MAX_MISSILES }, () => ({ alive: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, target: -1, life: 0, speed: 0 })),
+    pickups: Array.from({ length: CFG.maxPickups }, () => ({ alive: false, kind: "repair", x: 0, y: 0, z: 0, life: 0 })), stars: 0 };
   // title screen: a few aircraft circling so there is something to look at
   for (let k = 0; k < 3; k++) {
     const e = state.enemies[k], a = k * 2.1;
@@ -45,7 +46,26 @@ export function startRun(state, aircraftId = state.aircraftId, mission = -1) {
   for (const e of state.enemies) e.alive = false;
   for (const b of state.bullets) b.alive = false;
   for (const m of state.missiles) m.alive = false;
+  for (const k of state.pickups) k.alive = false;
+  state.stars = 0;
   return state;
+}
+
+// Leave a run (pause menu "quit"): back to the title flyover, keeping the chosen aircraft.
+export function abortRun(state) {
+  const fresh = createGameState(state.seed, state.aircraftId);
+  for (const key of Object.keys(fresh)) state[key] = fresh[key];
+  return state;
+}
+
+// Star rating for a won mission from the hull left at the end.
+export const starsFor = (hull, max) => (hull >= max * 0.7 ? 3 : hull >= max * 0.35 ? 2 : 1);
+
+function dropPickup(state, e) {
+  const p = state.player, slot = state.pickups.find((k) => !k.alive);
+  if (!slot || !(e.ace || e.boss || e.ground || state.kills % CFG.pickupEvery === 0)) return;
+  const kind = p.hull < state.tune.hull * 0.6 ? "repair" : p.missiles < 2 ? "missiles" : "overdrive";
+  Object.assign(slot, { alive: true, kind, x: e.x, y: e.ground ? CFG.shipY + CFG.pickupY : e.y, z: e.z, life: CFG.pickupLife });
 }
 
 export const hostileCount = (state) => state.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
@@ -89,11 +109,13 @@ function damageEnemy(state, e, amount, byMissile, events) {
   const base = e.boss ? CFG.bossScore : e.ground ? CFG.shipScore : e.ace ? CFG.aceScore : CFG.killScore;
   state.score += (base + (byMissile ? 0 : CFG.gunBonus)) * (1 + (state.streak - 1) * CFG.streakStep);
   events.push({ type: "kill", x: e.x, y: e.y, z: e.z, ace: e.ace, boss: e.boss, ground: e.ground });
+  if (state.phase === "playing") dropPickup(state, e);
   if (hostileCount(state) > 0) return;
   const mission = MISSIONS[state.mission];
   if (mission && state.wave >= mission.waves.length) {
     state.phase = "won"; state.score += CFG.missionBonus; state.player.lock = -1;
-    events.push({ type: "won", mission: state.mission });
+    state.stars = starsFor(state.player.hull, state.tune.hull);
+    events.push({ type: "won", mission: state.mission, stars: state.stars });
   } else { state.pause = CFG.waveDelay; events.push({ type: "clear" }); }
 }
 
@@ -191,7 +213,21 @@ export function stepGame(state, input, dt) {
       else { Object.assign(m, { alive: true, x: p.x + p.fx * 4, y: p.y + p.fy * 4 - 1.5, z: p.z + p.fz * 4, fx: p.fx, fy: p.fy, fz: p.fz, target: p.lock, life: CFG.missileLife, speed: p.speed + 30 }); p.missiles--; p.lockT = 0; events.push({ type: "missile" }); }
     }
     if (state.streakT > 0) state.streakT -= dt; else state.streak = 0;
+    if (p.overT > 0) p.overT = Math.max(0, p.overT - dt);
     if (state.pause > 0) { state.pause -= dt; if (state.pause <= 0) spawnWave(state, rng, events); }
+  }
+
+  // --- pickups: drift down a little, expire, and are taken by flying through them ---
+  for (const k of state.pickups) {
+    if (!k.alive) continue;
+    k.life -= dt; if (k.life <= 0) { k.alive = false; continue; }
+    if (k.y > CFG.minAltitude + 10) k.y -= dt * 4;
+    if (!playing || Math.hypot(k.x - p.x, k.y - p.y, k.z - p.z) > CFG.pickupRadius) continue;
+    k.alive = false;
+    if (k.kind === "repair") p.hull = Math.min(tune.hull, p.hull + CFG.repairPickup);
+    else if (k.kind === "missiles") p.missiles = Math.min(CFG.missiles, p.missiles + CFG.missilePickup);
+    else p.overT = CFG.overdriveTime;
+    events.push({ type: "pickup", kind: k.kind, x: k.x, y: k.y, z: k.z });
   }
 
   // --- enemies ---
@@ -220,7 +256,7 @@ export function stepGame(state, input, dt) {
     const ox = b.x, oy = b.y, oz = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     const mx = (ox + b.x) / 2, my = (oy + b.y) / 2, mz = (oz + b.z) / 2;
     const near = (o, r2) => Math.min((o.x - mx) ** 2 + (o.y - my) ** 2 + (o.z - mz) ** 2, (o.x - b.x) ** 2 + (o.y - b.y) ** 2 + (o.z - b.z) ** 2) < r2;
-    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.boss ? 120 : e.ground ? 110 : e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage, false, events); break; } }
+    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.boss ? 120 : e.ground ? 110 : e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage * (p.overT > 0 ? CFG.overdriveDamage : 1), false, events); break; } }
     else if (state.phase === "playing" && near(p, 14)) {
       b.alive = false; // bearing of the shooter relative to the nose: 0 ahead, positive to the right
       p.dmgAngle = Math.atan2(-(b.vx * Math.cos(p.yaw) + b.vz * Math.sin(p.yaw)), b.vz * Math.cos(p.yaw) - b.vx * Math.sin(p.yaw));

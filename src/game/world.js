@@ -211,6 +211,13 @@ export function createWorld(canvas) {
     for (let i = 0; i < LEVELS; i++) { const ww = Math.max(2, w >> (i + 1)), hh = Math.max(2, h >> (i + 1)); down.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); up.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); }
   }
 
+  // pickups: a spinning crystal inside a soft glow, coloured by kind
+  const PICKUP_COL = { repair: [0.3, 2.2, 0.9], missiles: [2.6, 1.9, 0.4], overdrive: [0.4, 1.8, 3] };
+  const pickupMeshes = Array.from({ length: CFG.maxPickups }, () => {
+    const g = new THREE.Group(), core = new THREE.Mesh(new THREE.OctahedronGeometry(3.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, ...additive })); halo.scale.setScalar(22);
+    g.add(core, halo); g.visible = false; scene.add(g); return { g, core, halo };
+  });
   const shipMeshes = Array.from({ length: CFG.maxEnemies }, () => { const m = buildShipGroup(); m.visible = false; scene.add(m); return m; });
 
   const camPos = new THREE.Vector3(0, 215, 540), v = new THREE.Vector3(), cs = new THREE.Vector3();
@@ -235,6 +242,7 @@ export function createWorld(canvas) {
       U.uTime.value = state.t;
       for (const e of events) {
         if (e.type === "hit") burst(e, 5, 30, 0.4, [4, 3, 1.5]);
+        else if (e.type === "pickup") burst(e, 40, 45, 0.8, [0.7, 2.2, 2.6]);
         else if (e.type === "kill") {
           blast(e, e.boss ? 160 : e.ace ? 90 : 70); shake = Math.max(shake, e.boss ? 1 : 0.5);
           for (let k = 0; k < (e.boss ? 40 : 18); k++) puff(e.x + jit(6), e.y + jit(6), e.z + jit(6), jit(30), jit(20) + 4, jit(30), 3 + Math.random() * 2, 6, 7, 0.55, [0.06, 0.055, 0.05]);
@@ -283,6 +291,12 @@ export function createWorld(canvas) {
         if (view.boost && emit(40, dt)) for (const side of [1, -1]) puff(p.x - p.fx * 3 + sx * 5.2 * side, p.y - p.fy * 3, p.z - p.fz * 3 + sz * 5.2 * side, 0, 0, 0, 0.7, 0.5, 1.6, 0.35, [0.9, 0.93, 0.97]);
         if (hullK < 0.4 && emit(30 * (1 - hullK), dt)) puff(p.x - p.fx * 6 + jit(1), p.y - p.fy * 6 + jit(1), p.z - p.fz * 6 + jit(1), jit(3), 2, jit(3), 1.4, 1.4, 3, 0.5, [0.08, 0.075, 0.07]);
       }
+      state.pickups.forEach((k, i) => {
+        const m = pickupMeshes[i]; m.g.visible = k.alive; if (!k.alive) return;
+        const c = PICKUP_COL[k.kind], blink = k.life < 3 ? 0.5 + 0.5 * Math.sin(k.life * 18) : 1;
+        m.g.position.set(k.x, k.y + Math.sin(state.t * 2 + i) * 1.5, k.z); m.core.rotation.y += dt * 2.2; m.core.rotation.x += dt * 0.9;
+        m.core.material.color.setRGB(c[0], c[1], c[2]); m.halo.material.color.setRGB(c[0] * blink, c[1] * blink, c[2] * blink);
+      });
       for (let i = 0; i < MAXS; i++) {
         if (sLife[i] <= 0) { sAlpha[i] = 0; continue; }
         sLife[i] -= dt; const k = Math.max(0, sLife[i] / sMax[i]), j = i * 3, dr = Math.exp(-dt * 0.8);

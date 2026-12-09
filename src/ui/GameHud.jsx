@@ -36,6 +36,7 @@ export function GameHud({ hud, toast, chase, touch, onToggleView }) {
         {mission && <div className="mission-name">{mission.name.toUpperCase()}</div>}
         <div className="row"><span>WAVE {Math.max(1, hud.wave)}{mission ? ` / ${hud.missionWaves}` : ""}</span><span>{hud.hostile} HOSTILE{hud.ships ? ` · ${hud.ships} SHIP${hud.ships > 1 ? "S" : ""}` : ""}</span></div>
         <div className="track"><i style={{ width: `${cleared}%` }} /></div>
+        {hud.overdrive > 0 && <div className="overdrive" role="status">OVERDRIVE · {hud.overdrive}s</div>}
         {hud.boss >= 0 && (
           <div className="boss" role="progressbar" aria-label="Flagship" aria-valuemin="0" aria-valuemax="100" aria-valuenow={hud.boss}>
             <span>FLAGSHIP</span><div className="track"><i style={{ width: `${hud.boss}%` }} /></div>
