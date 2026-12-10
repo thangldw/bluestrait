@@ -18,10 +18,11 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
   const g = new THREE.Group(); g.name = `aircraft-${aircraft.id}`;
   // modern hostiles are painted dark; 1940s aircraft keep their own colours and are told apart by the red rim
   const c = hostile && !aircraft.era ? HOSTILE_HULL[aircraft.id % 4] : aircraft.color;
-  const skin = new THREE.MeshPhongMaterial({ color: lin(c[0], c[1], c[2]), specular: lin(0.3, 0.32, 0.35), shininess: 55 });
-  const skin2 = new THREE.MeshPhongMaterial({ color: lin(c[0] * 0.78, c[1] * 0.78, c[2] * 0.8), specular: lin(0.25, 0.25, 0.28), shininess: 40 });
-  const canopy = new THREE.MeshPhongMaterial({ color: lin(0.22, 0.15, 0.04), specular: lin(1, 0.9, 0.6), shininess: 140 });
-  const dark = new THREE.MeshPhongMaterial({ color: lin(0.05, 0.05, 0.06), shininess: 10 });
+  // physically based paint: lit by the sun and by the sky's environment map (scene.environment), so it picks up reflections
+  const skin = new THREE.MeshStandardMaterial({ color: lin(c[0], c[1], c[2]), metalness: aircraft.era === "ww2" ? 0.25 : 0.45, roughness: aircraft.era === "ww2" ? 0.62 : 0.4 });
+  const skin2 = new THREE.MeshStandardMaterial({ color: lin(c[0] * 0.78, c[1] * 0.78, c[2] * 0.8), metalness: 0.35, roughness: 0.5 });
+  const canopy = new THREE.MeshStandardMaterial({ color: lin(0.2, 0.14, 0.05), metalness: 0.9, roughness: 0.08 });
+  const dark = new THREE.MeshStandardMaterial({ color: lin(0.05, 0.05, 0.06), metalness: 0.3, roughness: 0.7 });
   const add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
   add(slab(fullOutline(aircraft.body), 0.42, 0.14), skin);
   for (const s of [1, -1]) {
@@ -107,7 +108,15 @@ const NOISE = `
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
   float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}
   uniform float uTime; const vec3 SUN=vec3(-.4472,.4969,-.7354), HAZE=vec3(.36,.52,.76);
-  vec3 hazed(vec3 c,float d){ return mix(c,HAZE,1.-exp(-d*.00013)); }`;
+  vec3 hazed(vec3 c,float d){ return mix(c,HAZE,1.-exp(-d*.00013)); }
+  // sky colour in a direction: shared by the sky dome, the sea's reflections and the aircraft's environment map
+  vec3 skyCol(vec3 d){ float h=d.y,m=dot(d,SUN);
+    vec3 c=mix(HAZE,vec3(.05,.17,.46),pow(clamp(h,0.,1.),.42))+vec3(1.,.8,.55)*pow(max(m,0.),10.)*.3+vec3(1.,.85,.6)*pow(max(m,0.),2.)*.08;
+    return h<0.?mix(HAZE,vec3(.1,.15,.2),smoothstep(0.,-.35,h)):c; }
+  // height fog: thicker low down, warmer toward the sun
+  vec3 fogged(vec3 c,vec3 wp){ vec3 r=wp-cameraPosition; float d=length(r), hm=max(0.,(cameraPosition.y+wp.y)*.5);
+    float f=1.-exp(-d*.00014*(.3+.7*exp(-hm*.004)));
+    return mix(c,HAZE+vec3(1.,.82,.6)*pow(max(dot(r/max(d,1.),SUN),0.),8.)*.4,f); }`;
 const QUAD_VS = "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}";
 // terrain grid: about 14 world units between samples (27 before the historical theatres); the shaders add finer detail
 const MAP_HALF = 4600, MAP_RES = 640;
@@ -145,13 +154,17 @@ export function createWorld(canvas) {
     vertexShader: "varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: NOISE + `varying vec3 vD;
       void main(){ vec3 d=normalize(vD); float h=d.y, m=dot(d,SUN);
-        vec3 c=mix(HAZE,vec3(.05,.17,.46),pow(clamp(h,0.,1.),.42));
-        c+=vec3(1.,.8,.55)*pow(max(m,0.),10.)*.3+vec3(5.,4.4,3.2)*smoothstep(.9993,.9998,m);
+        vec3 c=skyCol(d)+vec3(5.,4.4,3.2)*smoothstep(.9993,.9998,m)+vec3(1.,.7,.45)*pow(max(m,0.),400.)*1.5;
         vec2 cp=d.xz/(max(h,0.)+.16)*1.1; float ci=fbm(cp*1.4+vec2(uTime*.004,0.))+.4*fbm(cp*4.);
         c=mix(c,vec3(.9,.92,.96),smoothstep(.66,1.05,ci)*.3*smoothstep(.02,.3,h));
-        if(h<0.) c=HAZE;
+        if(h<0.) c=skyCol(d);
         gl_FragColor=vec4(c,1.); }` }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  // environment map for the PBR aircraft: the same sky, prefiltered for rough and glossy reflections
+  try {
+    const envScene = new THREE.Scene(), envSky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), sky.material); envScene.add(envSky);
+    const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(envScene, 0, 0.1, 200).texture; scene.environmentIntensity = 0.6; pmrem.dispose();
+  } catch { /* no WebGL (tests): aircraft fall back to direct light */ }
 
   // heights sampled per theatre: they displace the land mesh and tell the water how deep it is
   const heights = new Float32Array(MAP_RES * MAP_RES);
@@ -172,7 +185,11 @@ export function createWorld(canvas) {
   const land = new THREE.Mesh(landGeo, new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
     fragmentShader: NOISE + `uniform vec3 uSand,uGrass,uForest,uRock,uHedge; uniform float uField,uWoods,uSnow,uSnowLine; varying vec3 vW,vN;
+      float bumpH(vec2 p){ return vn(p*.21)+.45*vn(p*.63)+.2*vn(p*1.9); }
       void main(){ vec3 n=normalize(vN); float h=vW.y, tex=vn(vW.xz*.13)*.5+vn(vW.xz*.4)*.5, fine=vn(vW.xz*1.7)*.5+vn(vW.xz*4.1)*.5, slope=1.-n.y;
+        // finer relief than the mesh: bump the normal with small-scale noise, fading out with distance
+        float dist=length(cameraPosition-vW), bl=smoothstep(1800.,150.,dist)*(.5+smoothstep(1.,8.,h)), b0=bumpH(vW.xz);
+        vec3 ln=normalize(n+vec3(b0-bumpH(vW.xz+vec2(.8,0.)),0.,b0-bumpH(vW.xz+vec2(0.,.8)))*.9*bl);
         // one shading model for every theatre, driven by THEATRE_STYLE: shore -> grass or fields -> woods -> rock, then snow
         vec3 c=mix(uSand,uGrass,smoothstep(1.2,4.,h+tex*2.));
         if(uField>0.){
@@ -186,8 +203,10 @@ export function createWorld(canvas) {
         c=mix(c,uRock*(.85+.2*fine),max(smoothstep(30.,44.,h+tex*6.),smoothstep(.3,.55,slope)*smoothstep(3.,9.,h)));
         c*=.9+.2*fine;
         c=mix(c,vec3(.9,.93,.97)*(.92+.1*fine),max(uSnow*smoothstep(.6,.3,slope),smoothstep(uSnowLine,uSnowLine+8.,h+tex*6.)));
-        float sun=max(dot(n,SUN),0.); c*=(.4+1.25*sun)*(.86+.28*tex); c=mix(c,c*vec3(.75,.85,1.1),.35*(1.-sun));
-        gl_FragColor=vec4(hazed(c,length(cameraPosition-vW)),1.); }` }));
+        float cloud=smoothstep(.56,.74,fbm(vW.xz*.0011+vec2(uTime*.006,uTime*.002)));   // drifting cloud shadows
+        float sun=max(dot(ln,SUN),0.)*(1.-.55*cloud), ao=.78+.22*smoothstep(-.3,.3,b0-1.);
+        c*=((.3+.1*ln.y)*vec3(.82,.9,1.12)+1.35*sun*vec3(1.,.95,.86))*ao*(.88+.24*tex)*1.05;
+        gl_FragColor=vec4(fogged(c,vW),1.); }` }));
   land.frustumCulled = false; scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}",
@@ -198,11 +217,12 @@ export function createWorld(canvas) {
         float a=vn(q+vec2(t*.6,t*.3))+.5*vn(q*2.3-vec2(t*.5,t*.8)), b=vn(q+vec2(5.2-t*.4,1.3+t*.5))+.5*vn(q*2.3+vec2(t*.7,3.1));
         vec3 wn=normalize(vec3((a-.75)*.35*lod,1.,(b-.75)*.35*lod));
         vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a);
-        c=mix(c,vec3(.34,.5,.72),(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.7);
+        c=mix(c,skyCol(reflect(-V,wn))*.85,(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.65);
+        c=mix(c,vec3(.85,.9,.92),smoothstep(1.34,1.45,a+.4*vn(q*5.+t))*lod*.22*depth);   // whitecaps on open water
         c+=vec3(3.,2.7,2.)*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
         float surf=smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
         c=mix(c,vec3(.7,.8,.82),clamp(surf,0.,1.)*.75);
-        gl_FragColor=vec4(hazed(c,dist),1.); }` }));
+        gl_FragColor=vec4(fogged(c,vW),1.); }` }));
   scene.add(sea);
 
   // ---------- landmarks: what each theatre's missions defend or attack, built the first time the theatre is shown ----------
@@ -395,15 +415,27 @@ export function createWorld(canvas) {
 
   const camPos = new THREE.Vector3(0, 215, 540), v = new THREE.Vector3(), cs = new THREE.Vector3();
   let reduced = false, shake = 0, hit = 0, shownAircraft = -1;
+  // render resolution: up to 2x on sharp screens, stepped down (and back up) to keep the frame rate near 60
+  let deviceDpr = 1, resScale = 1, frameAvg = 1 / 60, sizeT = 0;
+  function applySize() {
+    const pr = Math.max(0.6, Math.min(deviceDpr, 2) * resScale);
+    if (smokeMat) smokeMat.uniforms.uScale.value = cssH * pr / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); camera.aspect = cssW / cssH; camera.updateProjectionMatrix();
+    buildTargets(Math.floor(cssW * pr), Math.floor(cssH * pr));
+  }
+  function adaptResolution(dt) {
+    if (!(dt > 0) || dt > 0.5) return;
+    frameAvg += (dt - frameAvg) * 0.05; sizeT += dt;
+    if (sizeT < 2) return;
+    const next = frameAvg > 1 / 45 ? resScale * 0.85 : frameAvg < 1 / 58 ? resScale * 1.1 : resScale, clamped = Math.max(0.5, Math.min(1, next));
+    if (Math.abs(clamped - resScale) > 0.01) { resScale = clamped; sizeT = 0; applySize(); }
+  }
   const toScreen = (vec) => { cs.copy(vec).applyMatrix4(camera.matrixWorldInverse); const cx = cs.x, cy = cs.y, cz = cs.z; vec.project(camera);
     return { x: (vec.x * 0.5 + 0.5) * cssW, y: (-vec.y * 0.5 + 0.5) * cssH, on: cz < -1 && Math.abs(vec.x) < 0.96 && Math.abs(vec.y) < 0.94, cx, cy }; };
 
   return {
     resize(width, height, dpr) {
-      cssW = Math.max(1, width); cssH = Math.max(1, height); const pr = Math.min(dpr || 1, 1.5);
-      if (smokeMat) smokeMat.uniforms.uScale.value = cssH * pr / (2 * Math.tan((camera.fov * Math.PI) / 360));
-      renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); camera.aspect = cssW / cssH; camera.updateProjectionMatrix();
-      buildTargets(Math.floor(cssW * pr), Math.floor(cssH * pr));
+      cssW = Math.max(1, width); cssH = Math.max(1, height); deviceDpr = dpr || 1; applySize();
     },
     setReducedMotion(flag) { reduced = Boolean(flag); },
     // repaint the player's aircraft; null colours restore each aircraft's own
@@ -421,7 +453,7 @@ export function createWorld(canvas) {
     projectDir(dx, dy, dz) { return toScreen(v.set(dx, dy, dz).multiplyScalar(900).add(camera.position)); },
     render(state, events, view, dt) {
       const p = state.player, playing = state.phase === "playing";
-      U.uTime.value = state.t;
+      U.uTime.value = state.t; adaptResolution(dt);
       if (state.theatre && state.theatre !== builtTheatre) buildTheatre(state.theatre);
       for (const e of events) {
         if (e.type === "hit") burst(e, 5, 30, 0.4, [4, 3, 1.5]);
