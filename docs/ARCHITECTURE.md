@@ -27,7 +27,7 @@ Add an entry to `AIRCRAFT` in `src/game/aircraft.js` (stats `agility`, `guns`, `
 
 ## Campaigns, theatres and missions
 
-`missions.js` has `CAMPAIGNS` (id, theatre, aircraft roster, enemy `fighter` and `bomber` aircraft ids) and the flat `MISSIONS` list; indexes 0–4 are the original strait missions, so saved stars still line up. `missionsOf(campaign)` and `campaignOf(index)` map between them.
+`missions.js` has `CAMPAIGNS` (id, theatre, aircraft roster, enemy `fighter` and `bomber` aircraft ids) and the flat `MISSIONS` list; indexes 0–4 are the original strait missions, so saved stars still line up. `missionsOf(campaign)` and `campaignOf(index)` map between them; `missionsOf` sorts by `order` where a mission added later belongs earlier in the story, and `tierOf(index)` (position in the campaign) scales enemy hull, speed and first-shot delay for every campaign but the strait. New missions are appended to `MISSIONS` so saved stars keep their indexes.
 
 `startRun(state, aircraftId, mission)` with `mission >= 0` plays `MISSIONS[mission]` and calls `setTheatre(campaign.theatre)` in `terrain.js`, which switches `terrainHeight` for the simulation and the renderer together (`strait`, `pacific`, `channel`). The renderer rebuilds heights, the depth texture and that theatre's landmarks when it sees `state.theatre` change; the title calls `preview(theatre, fighter)` so the background matches the chosen tab.
 

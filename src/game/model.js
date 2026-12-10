@@ -1,7 +1,7 @@
 import { CFG } from "./config.js";
 import { AIRCRAFT, BOMBER_IDS } from "./aircraft.js";
 import { steerToward, updateEnemy } from "./ai.js";
-import { CAMPAIGNS, MISSIONS, campaignOf } from "./missions.js";
+import { CAMPAIGNS, MISSIONS, campaignOf, tierOf } from "./missions.js";
 import { setTheatre, terrainHeight } from "./terrain.js";
 
 export const MAX_BULLETS = 420;
@@ -112,6 +112,8 @@ function spawnWave(state, rng, events) {
     Object.assign(e, { alive: true, type, ace: kindName === "ace", boss: kindName === "boss", ground, carrier: kindName === "carrier", decor: kindName === "carrier" && Boolean(spec.decor), bomber: kindName === "bomber",
       hp: kind.hull, max: kind.hull, speed: kind.speed * (ground ? 1 : k), turn: kind.turn || 0, mode: "flank", modeT: 0, fireT: 1 + rng() * 2, burst: 0, bank: 0 });
     if (state.mod === "swarm" && kindName === "air") { e.hp = e.max = Math.round(kind.hull * 0.6); }
+    // later missions of a campaign field tougher, slightly faster enemies that open fire sooner
+    if (mission && mission.campaign !== "strait" && !ground) { const t = tierOf(state.mission); e.hp = e.max = Math.round(e.hp * (1 + 0.12 * t)); e.speed *= 1 + 0.025 * t; e.fireT *= 1 - 0.08 * t; }
     if (ground && fleet) {
       // a loose box formation around the fleet centre, all on the same course
       const i = nFleet++, side = (i % 2 ? 1 : -1) * Math.ceil(i / 2), c = Math.cos(fleet.heading), s = Math.sin(fleet.heading);

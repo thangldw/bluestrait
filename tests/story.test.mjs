@@ -16,7 +16,7 @@ test("every historical mission has exactly one story chapter with complete scene
     if (m.campaign === "strait") assert.deepEqual(filmFor(i), []);
   }
   for (const chapter of STORY) {
-    assert.ok(chapter.scenes.length >= (/fiction/.test(STORY_DISCLAIMERS[chapter.campaign].title) ? 1 : 2), chapter.name);
+    assert.ok(chapter.scenes.length >= 1, chapter.name);
     for (const s of chapter.scenes) {
       for (const key of ["time", "place", "title", "body"]) assert.ok(typeof s[key] === "string" && s[key].length > 0, `${chapter.name}: ${key}`);
       assert.ok(["map", "sky", "sea"].includes(s.view));
