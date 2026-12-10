@@ -5,6 +5,7 @@ import { MISSIONS } from "./game/missions.js";
 import { GameHud } from "./ui/GameHud.jsx";
 import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
+import { LIVERIES, liveryById, liveryUnlocked } from "./game/liveries.js";
 import { cleanProfile, earnedMedals, MEDALS, rankFor, xpForScore } from "./game/progress.js";
 import { readStore, writeStore } from "./storage.js";
 import { shouldIgnoreKey } from "./input.js";
@@ -35,8 +36,12 @@ export function App() {
   const onPad = (command) => padRef.current?.(command);
   const [profile, setProfile] = useState(storedProfile);
   const [lastRun, setLastRun] = useState(null);
+  const [liveryId, setLiveryId] = useState(() => liveryById(readStore("strait-livery", "factory")).id);
+  // a stored livery above the current rank (e.g. after clearing progress) falls back to the factory paint
+  const livery = liveryUnlocked(liveryById(liveryId), rankFor(profile.xp).index) ? liveryById(liveryId) : LIVERIES[0];
+  useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
-  const { hud, toast, callout, runRef, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad });
+  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
   padRef.current = (command) => {
     if (command === "view") toggleView();
     else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else start(aircraftId, mission); }
@@ -99,7 +104,7 @@ export function App() {
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
       <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => start(aircraftId, hud.mission)} onQuit={quit} />
-      <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
+      <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
         hud={hud}
         best={best}
@@ -110,6 +115,8 @@ export function App() {
         stars={stars}
         profile={profile}
         lastRun={lastRun}
+        livery={livery.id}
+        onLiveryChange={setLiveryId}
         touchUi={touchUi}
         aircraftId={aircraftId}
         onAircraftChange={setAircraftId}

@@ -8,10 +8,12 @@ Pick an F-35, J-35, Su-57 or KF-21, then fly either the five-mission campaign or
 - **Survival**: waves keep coming and get harder each time. Your best score is saved.
 - **Pickups**: aces, ships, the flagship and every third kill drop a crystal. Fly through it to get whatever you need most at that moment: repair, two more missiles, or overdrive (gun damage doubled for 8 s).
 - **Pilot record**: every run adds XP (score ÷ 10) toward seven ranks, Cadet to Legend. Ten medals (Rampage, Crown Breaker, Untouched, Fox Three, …) unlock the moment you earn one and show on the title screen.
+- **Pip, your wingman**: a round little bird pilot who chats over the radio on wave starts, ace kills, streaks, low hull, pickups and the end of a mission.
+- **Liveries**: Sakura, Mint soda, Sunny side, Lagoon, Midnight and Aurora paint schemes, which unlock as your rank goes up. Pick one under the hangar.
 - **Feedback in flight**: floating score numbers, streak callouts (DOUBLE KILL → LEGENDARY), and a short slow-motion beat when the flagship falls or a mission ends.
 - **Pause**: press `Esc` / `P`, or the gamepad's Start. A run also pauses on its own when you switch tabs or windows.
 
-Progress, stars, rank, medals, best score and settings are saved in the browser (`localStorage`) only. There is no account, backend or leaderboard.
+Progress, stars, rank, medals, livery, best score and settings are saved in the browser (`localStorage`) only. There is no account, backend or leaderboard.
 
 ## Controls
 
