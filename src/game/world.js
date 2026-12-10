@@ -6,7 +6,7 @@ import { MAX_BULLETS, MAX_MISSILES } from "./model.js";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 
-import { hash2, terrainHeight, TERRAIN_PEAK } from "./terrain.js";
+import { hash2, LONDON, terrainHeight, TERRAIN_PEAK, theatre as currentTheatre, thamesZ } from "./terrain.js";
 export { terrainHeight, TERRAIN_PEAK };
 
 // ---------- aircraft meshes ----------
@@ -16,7 +16,8 @@ const HOSTILE_HULL = [[0.17, 0.1, 0.1], [0.15, 0.13, 0.1], [0.2, 0.08, 0.09], [0
 // Nose points down -z. `glow` is an optional texture for engine light; without it (tests, no DOM) the airframe is still complete.
 export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = {}) {
   const g = new THREE.Group(); g.name = `aircraft-${aircraft.id}`;
-  const c = hostile ? HOSTILE_HULL[aircraft.id % 4] : aircraft.color;
+  // modern hostiles are painted dark; 1940s aircraft keep their own colours and are told apart by the red rim
+  const c = hostile && !aircraft.era ? HOSTILE_HULL[aircraft.id % 4] : aircraft.color;
   const skin = new THREE.MeshPhongMaterial({ color: lin(c[0], c[1], c[2]), specular: lin(0.3, 0.32, 0.35), shininess: 55 });
   const skin2 = new THREE.MeshPhongMaterial({ color: lin(c[0] * 0.78, c[1] * 0.78, c[2] * 0.8), specular: lin(0.25, 0.25, 0.28), shininess: 40 });
   const canopy = new THREE.MeshPhongMaterial({ color: lin(0.22, 0.15, 0.04), specular: lin(1, 0.9, 0.6), shininess: 140 });
@@ -33,6 +34,15 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
   for (const [x, z, r] of aircraft.nozzles) {
     add(new THREE.CylinderGeometry(r, r * 0.85, 0.7, 12).rotateX(Math.PI / 2).translate(x, 0.12, z), dark);
     if (glow) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: hostile ? lin(2.6, 0.7, 0.3) : lin(0.9, 1.5, 2.6), blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(x, 0.1, z + 0.5); f.scale.setScalar(1.1); g.add(f); }
+  }
+  // propellers: a spinner and two blades that spin, plus a faint disc for the blur
+  g.userData.props = [];
+  for (const [x, z, r] of aircraft.props || []) {
+    add(new THREE.ConeGeometry(0.32, 0.8, 10).rotateX(-Math.PI / 2).translate(x, 0.1, z), dark);
+    const hub = new THREE.Group(); hub.position.set(x, 0.1, z - 0.15);
+    hub.add(new THREE.Mesh(new THREE.BoxGeometry(r * 2, 0.16, 0.05), dark), new THREE.Mesh(new THREE.BoxGeometry(0.16, r * 2, 0.05), dark));
+    hub.add(new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: lin(0.1, 0.1, 0.1), transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })));
+    g.add(hub); g.userData.props.push(hub);
   }
   // flat coloured underglow so friend and foe read at a glance
   const rim = new THREE.Mesh(new THREE.ShapeGeometry([shapeOf(fullOutline(aircraft.body)), shapeOf(aircraft.wing), shapeOf(mirrorOutline(aircraft.wing)), shapeOf(aircraft.stab), shapeOf(mirrorOutline(aircraft.stab))]).rotateX(Math.PI / 2).scale(1.16, 1, 1.1),
@@ -60,6 +70,35 @@ export function buildShipGroup() {
   return g;
 }
 
+// An aircraft carrier, bow toward -z: a long hull, a flight deck and a small island. `hostile` adds the red waterline glow.
+export function buildCarrierGroup({ hostile = true } = {}) {
+  const g = new THREE.Group(); g.name = hostile ? "carrier" : "carrier-friendly";
+  const hull = new THREE.MeshPhongMaterial({ color: hostile ? lin(0.12, 0.12, 0.13) : lin(0.15, 0.17, 0.2), specular: lin(0.2, 0.2, 0.22), shininess: 30 });
+  const deck = new THREE.MeshPhongMaterial({ color: hostile ? lin(0.36, 0.25, 0.14) : lin(0.3, 0.29, 0.26), shininess: 8 });
+  const line = new THREE.MeshBasicMaterial({ color: lin(0.85, 0.82, 0.78) });
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+  add(slab(fullOutline([[0, -26], [2, -22], [4.2, -14], [4.6, 0], [4.4, 16], [3.4, 24], [0, 25]]), 3.6, 0.2), hull).position.y = 0.2;
+  add(new THREE.BoxGeometry(8.4, 0.35, 50), deck).position.set(0, 4.3, -0.5);
+  add(new THREE.BoxGeometry(0.25, 0.05, 44), line).position.set(0, 4.5, -0.5);
+  if (hostile) add(new THREE.CircleGeometry(1.6, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(1.2, 0.05, 0.05) })).position.set(0, 4.52, -19);
+  add(new THREE.BoxGeometry(1.4, 3.2, 4), hull).position.set(hostile ? -4.8 : 4.8, 6.2, -4);
+  add(new THREE.CylinderGeometry(0.5, 0.6, 2.2, 8), hull).position.set(hostile ? -5.4 : 5.4, 8.4, -2);
+  if (hostile) add(new THREE.PlaneGeometry(11, 55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(1.9, 0.25, 0.3), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })).position.y = 0.3;
+  g.rotation.order = "YXZ"; g.scale.setScalar(1.6);
+  return g;
+}
+// A small freighter for the Channel convoy.
+function buildMerchantGroup() {
+  const g = new THREE.Group(), hull = new THREE.MeshPhongMaterial({ color: lin(0.1, 0.1, 0.1), shininess: 20 }), up = new THREE.MeshPhongMaterial({ color: lin(0.45, 0.4, 0.33), shininess: 10 });
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+  add(slab(fullOutline([[0, -9], [1.6, -6], [2.2, -1], [2.2, 6], [1.6, 8], [0, 8]]), 2.2, 0.15), hull).position.y = 0.3;
+  add(new THREE.BoxGeometry(3, 2.2, 3), up).position.set(0, 3.2, 3.5);
+  add(new THREE.CylinderGeometry(0.45, 0.5, 2.4, 8), hull).position.set(0, 5, 3.5);
+  add(new THREE.CylinderGeometry(0.1, 0.1, 6, 5), up).position.set(0, 5, -4);
+  g.rotation.order = "YXZ"; g.scale.setScalar(1.6);
+  return g;
+}
+
 function pose(mesh, o, bank) { mesh.position.set(o.x, o.y, o.z); mesh.rotation.set(Math.asin(clamp(o.fy, -1, 1)), -Math.atan2(o.fx, -o.fz), -bank); }
 
 // ---------- shaders ----------
@@ -70,14 +109,16 @@ const NOISE = `
   uniform float uTime; const vec3 SUN=vec3(-.4472,.4969,-.7354), HAZE=vec3(.36,.52,.76);
   vec3 hazed(vec3 c,float d){ return mix(c,HAZE,1.-exp(-d*.00013)); }`;
 const QUAD_VS = "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}";
-const MAP_HALF = 5120, MAP_RES = 384;
+// terrain grid: about 14 world units between samples (27 before the historical theatres); the shaders add finer detail
+const MAP_HALF = 4600, MAP_RES = 640;
+const THEATRE_ID = { strait: 0, pacific: 1, channel: 2 };
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the final pass does its own tone map and gamma
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(74, 1, 0.6, 16000);
   camera.rotation.order = "YXZ";
-  const U = { uTime: { value: 0 }, uDepth: { value: null } };
+  const U = { uTime: { value: 0 }, uDepth: { value: null }, uTheatre: { value: 0 } };
   let smokeMat = null;
   scene.add(new THREE.HemisphereLight(lin(0.6, 0.76, 1), lin(0.1, 0.22, 0.32), 1.0));
   { const sun = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); sun.position.set(-45, 50, -74); scene.add(sun); }
@@ -94,38 +135,101 @@ export function createWorld(canvas) {
         gl_FragColor=vec4(c,1.); }` }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
-  // heights sampled once: they displace the island mesh and tell the water how deep it is
+  // heights sampled per theatre: they displace the land mesh and tell the water how deep it is
   const heights = new Float32Array(MAP_RES * MAP_RES);
-  for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) heights[j * MAP_RES + i] = terrainHeight((i / (MAP_RES - 1) * 2 - 1) * MAP_HALF, (j / (MAP_RES - 1) * 2 - 1) * MAP_HALF);
   const depthTex = new THREE.DataTexture(heights, MAP_RES, MAP_RES, THREE.RedFormat, THREE.FloatType);
-  depthTex.minFilter = depthTex.magFilter = THREE.LinearFilter; depthTex.needsUpdate = true; U.uDepth.value = depthTex;
+  depthTex.minFilter = depthTex.magFilter = THREE.LinearFilter; U.uDepth.value = depthTex;
   const landGeo = new THREE.PlaneGeometry(MAP_HALF * 2, MAP_HALF * 2, MAP_RES - 1, MAP_RES - 1).rotateX(-Math.PI / 2);
-  { const pos = landGeo.attributes.position; for (let k = 0; k < pos.count; k++) pos.setY(k, Math.max(-8, heights[k])); landGeo.computeVertexNormals(); }
+  let builtTheatre = null;
+  const landmarks = {};   // theatre id -> group of buildings, masts and friendly ships
+  function buildTheatre(id) {
+    builtTheatre = id; U.uTheatre.value = THEATRE_ID[id] ?? 0;
+    if (!landmarks[id]) buildLandmarks(id);
+    for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) heights[j * MAP_RES + i] = terrainHeight((i / (MAP_RES - 1) * 2 - 1) * MAP_HALF, (j / (MAP_RES - 1) * 2 - 1) * MAP_HALF);
+    depthTex.needsUpdate = true;
+    const pos = landGeo.attributes.position; for (let k = 0; k < pos.count; k++) pos.setY(k, Math.max(-8, heights[k]));
+    pos.needsUpdate = true; landGeo.computeVertexNormals();
+    for (const [key, grp] of Object.entries(landmarks)) grp.visible = key === id;
+  }
   const land = new THREE.Mesh(landGeo, new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-    fragmentShader: NOISE + `varying vec3 vW,vN;
-      void main(){ vec3 n=normalize(vN); float h=vW.y, tex=vn(vW.xz*.13)*.5+vn(vW.xz*.4)*.5, slope=1.-n.y;
-        vec3 c=mix(vec3(.5,.45,.33),vec3(.13,.24,.1),smoothstep(1.2,4.,h+tex*2.));
-        c=mix(c,vec3(.045,.12,.065),smoothstep(6.,14.,h+tex*5.)*.85);
-        c=mix(c,vec3(.3,.29,.27),max(smoothstep(30.,44.,h+tex*6.),smoothstep(.25,.5,slope)));
+    fragmentShader: NOISE + `uniform float uTheatre; varying vec3 vW,vN;
+      void main(){ vec3 n=normalize(vN); float h=vW.y, tex=vn(vW.xz*.13)*.5+vn(vW.xz*.4)*.5, fine=vn(vW.xz*1.7)*.5+vn(vW.xz*4.1)*.5, slope=1.-n.y;
+        vec3 c;
+        if(uTheatre>1.5){
+          // southern England: a patchwork of fields and hedgerows, woods on the hills, white chalk where the land drops to the sea
+          vec2 q=vW.xz/34.+vec2(vn(vW.xz*.013)*.7,vn(vW.xz*.013+9.)*.7), cell=floor(q), f=fract(q);
+          float k=h21(cell); vec3 field=k<.3?vec3(.2,.32,.12):k<.55?vec3(.28,.36,.14):k<.75?vec3(.46,.42,.2):k<.9?vec3(.33,.27,.16):vec3(.16,.26,.1);
+          field*=.88+.24*fine; float hedge=smoothstep(.035,0.,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+          c=mix(field*.82,vec3(.06,.12,.05),hedge*.8); c=mix(c,vec3(.045,.1,.045)*(.8+.4*fine),smoothstep(.7,.8,vn(vW.xz*.009)+tex*.12));
+          c=mix(vec3(.45,.43,.36),c,smoothstep(.4,2.,h));
+          c=mix(c,vec3(.86,.86,.8)*(.85+.2*fine),smoothstep(.3,.6,slope)*smoothstep(4.,10.,h));
+        } else if(uTheatre>.5){
+          // Midway: coral sand and low scrub
+          c=mix(vec3(.82,.77,.62),vec3(.38,.44,.2),smoothstep(1.6,3.8,h+tex*1.5)*.8)*(.9+.2*fine);
+        } else {
+          c=mix(vec3(.5,.45,.33),vec3(.13,.24,.1),smoothstep(1.2,4.,h+tex*2.));
+          c=mix(c,vec3(.045,.12,.065),smoothstep(6.,14.,h+tex*5.)*.85);
+          c=mix(c,vec3(.3,.29,.27),max(smoothstep(30.,44.,h+tex*6.),smoothstep(.25,.5,slope)));
+          c*=.9+.2*fine;
+        }
         float sun=max(dot(n,SUN),0.); c*=(.4+1.25*sun)*(.86+.28*tex); c=mix(c,c*vec3(.75,.85,1.1),.35*(1.-sun));
         gl_FragColor=vec4(hazed(c,length(cameraPosition-vW)),1.); }` }));
   land.frustumCulled = false; scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}",
-    fragmentShader: NOISE + `uniform sampler2D uDepth; varying vec3 vW;
+    fragmentShader: NOISE + `uniform sampler2D uDepth; uniform float uTheatre; varying vec3 vW;
       void main(){ float dist=length(cameraPosition-vW), lod=smoothstep(4200.,500.,dist), t=uTime; vec2 uv=vW.xz/${(MAP_HALF * 2).toFixed(1)}+.5;
         float bed=(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)?-60.:texture2D(uDepth,uv).r, depth=clamp(-bed/18.,0.,1.);
         vec3 V=normalize(cameraPosition-vW); vec2 q=vW.xz*.035;
         float a=vn(q+vec2(t*.6,t*.3))+.5*vn(q*2.3-vec2(t*.5,t*.8)), b=vn(q+vec2(5.2-t*.4,1.3+t*.5))+.5*vn(q*2.3+vec2(t*.7,3.1));
         vec3 wn=normalize(vec3((a-.75)*.35*lod,1.,(b-.75)*.35*lod));
-        vec3 c=mix(vec3(.04,.27,.3),vec3(.008,.05,.115),pow(depth,.5))*(.9+.15*a);
+        vec3 shallow=uTheatre>1.5?vec3(.09,.22,.2):uTheatre>.5?vec3(.05,.42,.42):vec3(.04,.27,.3), deep=uTheatre>1.5?vec3(.02,.07,.09):vec3(.008,.05,.115);
+        vec3 c=mix(shallow,deep,pow(depth,.5))*(.9+.15*a);
         c=mix(c,vec3(.34,.5,.72),(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.7);
         c+=vec3(3.,2.7,2.)*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
         float surf=smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
         c=mix(c,vec3(.7,.8,.82),clamp(surf,0.,1.)*.75);
         gl_FragColor=vec4(hazed(c,dist),1.); }` }));
   scene.add(sea);
+
+  // ---------- landmarks: what each theatre's missions defend or attack, built the first time the theatre is shown ----------
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const instanced = (items, mat) => {   // items: [x, z, w, d, h, r, g, b, yaw]
+    const m = new THREE.InstancedMesh(box, mat, items.length), o = new THREE.Object3D(), col = new THREE.Color();
+    items.forEach(([x, z, w, d, h, r, g, b, yaw = 0], i) => { o.position.set(x, Math.max(0, terrainHeight(x, z)) - 0.5, z); o.rotation.set(0, yaw, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setRGB(r, g, b, THREE.LinearSRGBColorSpace)); });
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.frustumCulled = false; return m;
+  };
+  const stone = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 6 });
+  const flat = (x, z, w, d, yaw, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: lin(...col) })); m.position.set(x, Math.max(0, terrainHeight(x, z)) + 0.35, z); m.rotation.y = yaw; return m; };
+  function buildLandmarks(id) {
+    const g = new THREE.Group(); g.name = `landmarks-${id}`; let seed = 1; const rnd = () => hash2(seed++, 77);
+    if (id === "channel") {
+      // London: dense terraces and warehouses on both banks of the Thames, thinning out to the suburbs
+      const houses = [];
+      for (let x = LONDON.x - 520; x <= LONDON.x + 420; x += 13) for (let z = LONDON.z - 330; z <= LONDON.z + 330; z += 13) {
+        const jx = x + (rnd() - 0.5) * 6, jz = z + (rnd() - 0.5) * 6, d = Math.hypot((jx - LONDON.x) / 520, (jz - LONDON.z) / 330), river = Math.abs(jz - thamesZ(jx));
+        if (terrainHeight(jx, jz) < 0.8 || river < 16 || rnd() > 1.15 - d) continue;
+        const dock = river < 60 && jx > LONDON.x - 80, t = rnd(), shade = 0.5 + rnd() * 0.5;
+        houses.push(dock ? [jx, jz, 9 + rnd() * 8, 6 + rnd() * 6, 4 + rnd() * 4, 0.2 * shade, 0.17 * shade, 0.14 * shade, 0]
+          : [jx, jz, 5 + rnd() * 5, 5 + rnd() * 5, 2.5 + rnd() * (d < 0.3 ? 12 : 5), (t < 0.6 ? 0.36 : 0.42) * shade, (t < 0.6 ? 0.2 : 0.38) * shade, (t < 0.6 ? 0.14 : 0.33) * shade, (rnd() - 0.5) * 0.3]);
+      }
+      g.add(instanced(houses, stone));
+      // Chain Home: three tall transmitter masts on the cliffs
+      g.add(instanced([0, 1, 2].map((k) => [-540 + k * 40, -330 + k * 6, 1.4, 1.4, 70, 0.5, 0.5, 0.52]).concat([[-500, -300, 10, 6, 4, 0.4, 0.4, 0.36]]), stone));
+      // a grass fighter airfield: a pale strip, hangars and dispersal huts
+      g.add(flat(600, 500, 26, 240, 0.4, [0.3, 0.38, 0.18]));
+      g.add(instanced([[640, 430, 22, 14, 7, 0.32, 0.3, 0.27, 0.4], [665, 452, 22, 14, 7, 0.32, 0.3, 0.27, 0.4], [690, 474, 22, 14, 7, 0.32, 0.3, 0.27, 0.4], [560, 600, 6, 4, 3, 0.3, 0.25, 0.2, 0.4]], stone));
+      // the coastal convoy, steaming west
+      for (let k = 0; k < 5; k++) { const m = buildMerchantGroup(); m.position.set(300 + (k % 2) * 60 - 120 + k * 50, 0, -1100 + (k % 2 ? 40 : -40)); m.rotation.set(0, Math.PI / 2, 0); g.add(m); }
+    } else if (id === "pacific") {
+      // Midway: runways on Eastern Island, hangars and fuel tanks on Sand Island; Yorktown with Task Force 17 to the north-east
+      g.add(flat(105, 225, 10, 100, 0.5, [0.55, 0.53, 0.48]), flat(105, 225, 10, 90, -0.6, [0.55, 0.53, 0.48]), flat(-80, 255, 9, 120, 1.2, [0.55, 0.53, 0.48]));
+      g.add(instanced([[-110, 240, 18, 12, 6, 0.4, 0.4, 0.36], [-60, 270, 14, 10, 5, 0.42, 0.4, 0.36], [-40, 240, 5, 5, 4, 0.6, 0.6, 0.58], [-30, 250, 5, 5, 4, 0.6, 0.6, 0.58], [95, 210, 12, 8, 4, 0.4, 0.4, 0.36]], stone));
+      const yorktown = buildCarrierGroup({ hostile: false }); yorktown.position.set(200, 0, 700); yorktown.rotation.set(0, -0.6, 0); g.add(yorktown);
+    }
+    landmarks[id] = g; scene.add(g);
+  }
 
   // cumulus to fly around and through
   const NC = 70, cloudGeo = new THREE.InstancedBufferGeometry();
@@ -155,8 +259,11 @@ export function createWorld(canvas) {
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ vertexColors: true, ...additive })); line.frustumCulled = false; line.visible = false; scene.add(line);
     return { line, live: false, reset(o) { for (let i = 0; i < n; i++) pos.set([o.x, o.y, o.z], i * 3); }, push(o) { pos.copyWithin(3, 0, (n - 1) * 3); pos[0] = o.x; pos[1] = o.y; pos[2] = o.z; geo.attributes.position.needsUpdate = true; } };
   };
-  const enemyMeshes = Array.from({ length: CFG.maxEnemies }, (_, i) => { const m = buildAircraftGroup(AIRCRAFT[i % 4], { hostile: true, glow }); m.visible = false; scene.add(m); return m; });
-  const enemyTrails = enemyMeshes.map(() => makeTrail(30, [2.6, 2.7, 3]));
+  // one mesh per enemy slot and aircraft type, made the first time that type flies in that slot
+  const enemyPool = Array.from({ length: CFG.maxEnemies }, () => ({})), enemyShown = new Array(CFG.maxEnemies).fill(null);
+  const enemyMesh = (i, type) => { let m = enemyPool[i][type]; if (!m) { m = enemyPool[i][type] = buildAircraftGroup(AIRCRAFT[type], { hostile: true, glow }); m.visible = false; scene.add(m); } return m; };
+  const enemyTrails = enemyPool.map(() => makeTrail(30, [2.6, 2.7, 3]));
+  const bombMeshes = Array.from({ length: MAX_MISSILES }, () => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.6, 3, 8).rotateX(Math.PI / 2), new THREE.MeshPhongMaterial({ color: lin(0.08, 0.09, 0.08) })); m.visible = false; m.rotation.order = "YXZ"; scene.add(m); return m; });
   const missileTrails = Array.from({ length: MAX_MISSILES }, () => makeTrail(18, [2.6, 1.8, 0.8]));
   const missileGlows = missileTrails.map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lin(4, 2.4, 0.8), ...additive })); s.scale.setScalar(5); s.visible = false; scene.add(s); return s; });
 
@@ -220,6 +327,10 @@ export function createWorld(canvas) {
     g.add(core, halo); g.visible = false; scene.add(g); return { g, core, halo };
   });
   const shipMeshes = Array.from({ length: CFG.maxEnemies }, () => { const m = buildShipGroup(); m.visible = false; scene.add(m); return m; });
+  const carrierMeshes = new Array(CFG.maxEnemies).fill(null);
+  const carrierMesh = (i) => { if (!carrierMeshes[i]) { carrierMeshes[i] = buildCarrierGroup(); scene.add(carrierMeshes[i]); } return carrierMeshes[i]; };
+  const spin = (m, dt) => { for (const h of m.userData.props || []) h.rotation.z += dt * 55; };
+  buildTheatre(currentTheatre());
 
   const camPos = new THREE.Vector3(0, 215, 540), v = new THREE.Vector3(), cs = new THREE.Vector3();
   let reduced = false, shake = 0, hit = 0, shownAircraft = -1;
@@ -250,37 +361,46 @@ export function createWorld(canvas) {
     render(state, events, view, dt) {
       const p = state.player, playing = state.phase === "playing";
       U.uTime.value = state.t;
+      if (state.theatre && state.theatre !== builtTheatre) buildTheatre(state.theatre);
       for (const e of events) {
         if (e.type === "hit") burst(e, 5, 30, 0.4, [4, 3, 1.5]);
         else if (e.type === "pickup") burst(e, 40, 45, 0.8, [0.7, 2.2, 2.6]);
         else if (e.type === "kill") {
           blast(e, e.boss ? 160 : e.ace ? 90 : 70); shake = Math.max(shake, e.boss ? 1 : 0.5);
           for (let k = 0; k < (e.boss ? 40 : 18); k++) puff(e.x + jit(6), e.y + jit(6), e.z + jit(6), jit(30), jit(20) + 4, jit(30), 3 + Math.random() * 2, 6, 7, 0.55, [0.06, 0.055, 0.05]);
+          if (e.carrier) for (let k = 0; k < 50; k++) puff(e.x + jit(40), 6, e.z + jit(40), jit(8), 12 + Math.random() * 14, jit(8), 7, 6, 10, 0.7, [0.06, 0.055, 0.05]);
           if (e.ground) for (let k = 0; k < 24; k++) puff(e.x + jit(10), 1, e.z + jit(10), jit(14), 18 + Math.random() * 22, jit(14), 1.6, 4, 9, 0.7, [0.85, 0.9, 0.95]);
         }
         else if (e.type === "missileEnd") burst(e, 14, 40, 0.5, [4, 2, 0.6]);
+        else if (e.type === "bombEnd") { if (e.hit) blast(e, 120); for (let k = 0; k < 30; k++) puff(e.x + jit(6), 1, e.z + jit(6), jit(8), 26 + Math.random() * 30, jit(8), 2, 3, 8, 0.75, [0.88, 0.92, 0.95]); }
+        else if (e.type === "leak") { const y = Math.max(1, terrainHeight(e.x, e.z)); blast({ x: e.x, y, z: e.z }, 140); for (let k = 0; k < 40; k++) puff(e.x + jit(30), y + 2, e.z + jit(30), jit(6), 10 + Math.random() * 12, jit(6), 6, 6, 9, 0.65, [0.07, 0.065, 0.06]); }
         else if (e.type === "hurt") { hit = 1; shake = Math.max(shake, 0.6); }
         else if (e.type === "over") blast(e, 110);
       }
       if (shownAircraft !== state.aircraftId) { shownAircraft = state.aircraftId; playerMeshes.forEach((m, i) => { if (i !== shownAircraft) m.visible = false; }); }
-      const own = playerMeshes[state.aircraftId]; own.visible = view.chase && playing; if (own.visible) pose(own, p, p.bank);
+      const own = playerMeshes[state.aircraftId]; own.visible = view.chase && playing; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
       state.enemies.forEach((e, i) => {
-        const m = enemyMeshes[i], tr = enemyTrails[i]; m.visible = tr.line.visible = e.alive;
-        const ship = shipMeshes[i]; ship.visible = e.alive && e.ground;
+        const want = e.alive && !e.ground ? enemyMesh(i, e.type) : null, tr = enemyTrails[i];
+        if (enemyShown[i] && enemyShown[i] !== want) enemyShown[i].visible = false;
+        enemyShown[i] = want; const m = want || { visible: false, scale: { setScalar() {} } }; m.visible = tr.line.visible = Boolean(want);
+        const ship = shipMeshes[i]; ship.visible = e.alive && e.ground && !e.carrier;
+        if (carrierMeshes[i] || (e.alive && e.carrier)) carrierMesh(i).visible = e.alive && e.carrier;
         if (!e.alive) { tr.live = false; return; }
         const hurt = 1 - e.hp / e.max;
         if (e.ground) {
-          m.visible = tr.line.visible = false; tr.live = false; pose(ship, e, 0);
+          tr.line.visible = false; tr.live = false; pose(e.carrier ? carrierMesh(i) : ship, e, 0);
           // bow wave and wake on the water, smoke once it is damaged
           if (emit(14, dt)) puff(e.x - e.fx * 14 + jit(3), 0.6, e.z - e.fz * 14 + jit(3), -e.fx * 3 + jit(2), 0.2, -e.fz * 3 + jit(2), 4, 3, 2.4, 0.5, [0.8, 0.88, 0.92]);
           if (hurt > 0.4 && emit(10 * hurt, dt)) puff(e.x + jit(3), 8, e.z + jit(3), jit(3), 9, jit(3), 4, 4, 5, 0.6, [0.05, 0.05, 0.05]);
           return;
         }
-        m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank);
+        m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank); spin(m, dt);
         if (hurt > 0.45 && emit(26 * hurt, dt)) puff(e.x - e.fx * 4 + jit(1.5), e.y - e.fy * 4 + jit(1.5), e.z - e.fz * 4 + jit(1.5), jit(3), 2, jit(3), 1.6, 1.6, 3.2, 0.55 * hurt, hurt > 0.75 ? [0.04, 0.035, 0.03] : [0.3, 0.3, 0.32]);
         v.set(e.x - e.fx * 2.6, e.y - e.fy * 2.6, e.z - e.fz * 2.6); if (!tr.live) { tr.live = true; tr.reset(v); } tr.push(v);
       });
-      state.missiles.forEach((m, i) => { const tr = missileTrails[i]; tr.line.visible = missileGlows[i].visible = m.alive; if (!m.alive) { tr.live = false; return; } if (!tr.live) { tr.live = true; tr.reset(m); } tr.push(m); missileGlows[i].position.set(m.x, m.y, m.z);
+      state.missiles.forEach((m, i) => { const tr = missileTrails[i], bm = bombMeshes[i]; bm.visible = m.alive && m.bomb;
+        if (bm.visible) { tr.line.visible = missileGlows[i].visible = false; tr.live = false; pose(bm, m, 0); return; }
+        tr.line.visible = missileGlows[i].visible = m.alive; if (!m.alive) { tr.live = false; return; } if (!tr.live) { tr.live = true; tr.reset(m); } tr.push(m); missileGlows[i].position.set(m.x, m.y, m.z);
         if (emit(45, dt)) puff(m.x - m.fx * 2 + jit(0.6), m.y - m.fy * 2 + jit(0.6), m.z - m.fz * 2 + jit(0.6), jit(2), 0.6, jit(2), 1.8, 1.1, 2.2, 0.45, [0.78, 0.8, 0.84]); });
       state.bullets.forEach((b, i) => {
         if (!b.alive) { bPos.fill(0, i * 6, i * 6 + 6); return; }

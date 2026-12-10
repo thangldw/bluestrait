@@ -6,10 +6,10 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 |---|---|---|
 | Simulation (pure) | `src/game/config.js`, `aircraft.js`, `ai.js`, `missions.js`, `terrain.js`, `model.js`, `progress.js`, `liveries.js`, `wingman.js`, `story.js`, `daily.js` | Seeded, deterministic. `stepGame(state, input, dt)` returns `{ state, events }`. No three.js or DOM. All tunables live in `CFG`. |
 | Loop | `src/game/useGame.js`, `publish.js` | React hook: reads mouse, keyboard, touch stick and gamepad (`readPad`); steps the model (long frames sliced into 0.05 s steps) unless paused; renders; publishes a throttled snapshot (66 ms) to React. Auto-pauses on blur / hidden tab. |
-| Rendering | `src/game/world.js` | three.js scene: sky, displaced terrain sharing `terrainHeight(x, z)` with the sea depth texture, instanced clouds, procedural aircraft meshes, tracers, missiles, HDR + bloom + ACES. |
+| Rendering | `src/game/world.js` | three.js scene: sky, displaced terrain (640² grid over 9.2 km) sharing `terrainHeight(x, z)` with the sea depth texture, per-theatre land and sea shading, instanced landmarks, instanced clouds, procedural aircraft (props or nozzles), ships and carriers, tracers, missiles and bombs, HDR + bloom + ACES. |
 | Symbology | `src/game/overlay.js` | 2D canvas: pitch ladder, heading tape, target boxes, pickup markers, lock diamond, lead ring, radar, warnings, cockpit frame. |
 | Audio | `src/game/audio.js` | WebAudio synthesis driven by simulation events; inert without `AudioContext`. |
-| UI | `src/App.jsx`, `src/ui/*`, `src/styles.css` | Title (missions with stars, hangar), HUD (touch buttons, flagship bar, overdrive), pause menu, results. Persistence keys: `strait-campaign`, `strait-stars`, `strait-pilot` (`{ xp, medals }`), `strait-livery`, `strait-story`, `strait-daily`, `strait-best`, `strait-aircraft`, `strait-sound`, `strait-reduced-motion`. |
+| UI | `src/App.jsx`, `src/ui/*`, `src/styles.css` | Title (missions with stars, hangar), HUD (touch buttons, flagship bar, overdrive), pause menu, results. Persistence keys: `strait-unlocks` (`{ strait, midway, britain }`, migrated from the old single number `strait-campaign`), `strait-picks` (aircraft chosen per historical campaign), `strait-stars`, `strait-pilot` (`{ xp, medals }`), `strait-livery`, `strait-story`, `strait-daily`, `strait-best`, `strait-aircraft`, `strait-sound`, `strait-reduced-motion`. |
 
 ## Constraints
 
@@ -19,15 +19,23 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 
 ## Tests
 
-`npm test` builds, then runs `node --test tests/*.test.mjs`: simulation rules (`game-model`), renderer smoke (`world`), CSP and source contracts, markup, robustness, hosting worker.
+`npm test` builds, then runs `node --test tests/*.test.mjs`: simulation rules (`game-model`, `campaigns`), story films (`story`), renderer smoke (`world`), CSP and source contracts, markup, robustness, hosting worker.
 
 ## Adding an aircraft
 
 Add an entry to `AIRCRAFT` in `src/game/aircraft.js` (stats `agility`, `guns`, `hull`, plan-view outlines). The hangar card, silhouette and mesh are generated from it. To use a downloaded model instead, replace `buildAircraftGroup` in `world.js` and record the licence in `NOTICE`.
 
-## Missions
+## Campaigns, theatres and missions
 
-`startRun(state, aircraftId, mission)` with `mission >= 0` plays `MISSIONS[mission]`: each wave lists `air`, `aces`, `ships` and `boss` counts (total ≤ `CFG.maxEnemies`). Ships are enemy slots with `ground: true`, placed on water via `terrainHeight`, stepped by `stepShip` (slow course, flak bursts inside `CFG.flakRange`). Clearing the last wave sets `phase = "won"`. `mission = -1` is Survival.
+`missions.js` has `CAMPAIGNS` (id, theatre, aircraft roster, enemy `fighter` and `bomber` aircraft ids) and the flat `MISSIONS` list; indexes 0–4 are the original strait missions, so saved stars still line up. `missionsOf(campaign)` and `campaignOf(index)` map between them.
+
+`startRun(state, aircraftId, mission)` with `mission >= 0` plays `MISSIONS[mission]` and calls `setTheatre(campaign.theatre)` in `terrain.js`, which switches `terrainHeight` for the simulation and the renderer together (`strait`, `pacific`, `channel`). The renderer rebuilds heights, the depth texture and that theatre's landmarks when it sees `state.theatre` change; the title calls `preview(theatre, fighter)` so the background matches the chosen tab.
+
+Each wave lists `air`, `aces`, `ships`, `boss`, `carriers` and `bombers` (total ≤ `CFG.maxEnemies`); new units take free enemy slots, so units from an earlier wave stay. Ships and carriers are `ground: true` slots stepped by `stepShip` (flak inside `CFG.flakRange`); with `mission.fleet` they spawn in formation, otherwise on open water. `decor: true` carriers cannot be damaged and do not count as hostiles. Bombers (`stepBomber`) start about 1,150 units out on the enemy side, fly at the target, dive late if they are dive bombers, fire a rear gun at a player behind them, and count as `leak` events when they reach `CFG.leakRadius`.
+
+`mission.goal`: none → win when the last wave is cleared; `target` → same, but more than `allowed` leaks ends the run with `reason = "target"`; `timer` → win once `state.goalT` reaches `seconds`, counted while within `near` of the fleet centre or `below` an altitude, with the last wave repeating meanwhile. `mission = -1` is Survival.
+
+1940s aircraft (`era: "ww2"`) fly at `CFG.eraSpeed`, have no radar lock, and carry `bombs` instead of missiles; a bomb is a missile slot with velocity and gravity that damages a ship within `CFG.bombRadius` on reaching the water. Guns do `CFG.carrierGunFactor` damage to carriers.
 
 Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % → 2, else 1). `abortRun(state)` resets to the title flyover (pause menu "Quit").
 
@@ -45,7 +53,7 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 
 ## Story films
 
-`story.js` holds one chapter per campaign mission (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the opening disclaimer to the first film. `src/ui/StoryFilm.jsx` renders the film as a modal over the live title flyover; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
+`story.js` holds one chapter per historical mission, keyed by mission id and campaign (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the campaign's disclaimer (`STORY_DISCLAIMERS`) to its first film and returns nothing for the fictional strait. `src/ui/StoryFilm.jsx` draws the Pacific or the Channel chart and renders the film as a modal over the live title flyover in that theatre; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
 
 ## Daily Sortie
 
@@ -53,4 +61,4 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 
 ## Planned
 
-More maps, downloaded aircraft models. Original design: `docs/superpowers/specs/2026-11-29-air-combat-replacement-design.md`.
+More campaigns (for example the Coral Sea or Malta), downloaded aircraft models, a level-of-detail terrain near the camera. Original design: `docs/superpowers/specs/2026-11-29-air-combat-replacement-design.md`.

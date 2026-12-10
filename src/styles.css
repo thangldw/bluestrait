@@ -350,3 +350,23 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 @media (max-width: 760px) { .daily { grid-template-columns: auto 1fr; } .daily-stats { justify-items: start; } .daily-go { grid-column: 1 / -1; } }
 .reduced-motion .daily-icon { animation: none; }
 @media (prefers-reduced-motion: reduce) { .daily-icon { animation: none; } }
+
+/* campaigns: tabs above the mission list, each with its own accent */
+.campaigns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.campaign { display: grid; gap: 2px; padding: 10px 12px; text-align: left; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.campaign small { font: 600 11px var(--display); letter-spacing: 0.16em; color: var(--dim); }
+.campaign b { font: 700 19px/1.05 var(--display); }
+.campaign:hover { transform: translateY(-1px); }
+.campaign[aria-selected="true"] { border-color: var(--accent); background: linear-gradient(160deg, rgba(56, 225, 255, 0.18), rgba(124, 92, 255, 0.1)); box-shadow: 0 0 0 1px var(--accent); }
+.campaign-midway[aria-selected="true"] { border-color: #ffb86b; background: linear-gradient(160deg, rgba(255, 184, 107, 0.2), rgba(255, 120, 90, 0.08)); box-shadow: 0 0 0 1px #ffb86b; }
+.campaign-britain[aria-selected="true"] { border-color: #9fe08a; background: linear-gradient(160deg, rgba(159, 224, 138, 0.2), rgba(90, 160, 120, 0.08)); box-shadow: 0 0 0 1px #9fe08a; }
+.campaign:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.hangar.n2 { grid-template-columns: repeat(2, 1fr); }
+.jet:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+@media (max-width: 560px) { .campaign b { font-size: 15px; } .campaign { padding: 8px; } }
+.reduced-motion .campaign, .reduced-motion .campaign:hover { transition: none; transform: none; }
+
+/* mission objective in the wave chip */
+.goal { display: grid; gap: 4px; font: 700 12px var(--display); letter-spacing: 0.14em; color: #78c8ff; }
+.goal.danger { color: var(--danger); }
+.goal .track i { background: linear-gradient(90deg, #78c8ff, var(--accent)); }

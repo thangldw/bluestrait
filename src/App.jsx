@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useGame } from "./game/useGame.js";
 import { AIRCRAFT } from "./game/aircraft.js";
-import { MISSIONS } from "./game/missions.js";
+import { CAMPAIGNS, MISSIONS, campaignOf, missionsOf } from "./game/missions.js";
+import { filmFor } from "./game/story.js";
 import { GameHud } from "./ui/GameHud.jsx";
 import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
@@ -14,7 +15,18 @@ import { shouldIgnoreKey } from "./input.js";
 
 const storedAircraft = () => { const id = Number(readStore("strait-aircraft", 0)); return Number.isInteger(id) && id >= 0 && id < AIRCRAFT.length ? id : 0; };
 
-const storedUnlocked = () => { const n = Number(readStore("strait-campaign", 1)); return Number.isInteger(n) ? Math.min(MISSIONS.length, Math.max(1, n)) : 1; };
+// missions open per campaign: { strait: 3, midway: 1, ... } counts from the start of each campaign.
+// Older saves kept one number for the five strait missions ("strait-campaign"); it carries over.
+const storedUnlocked = () => {
+  let v = null; try { v = JSON.parse(readStore("strait-unlocks", "null")); } catch { v = null; }
+  const old = Number(readStore("strait-campaign", 1));
+  return Object.fromEntries(CAMPAIGNS.map((c) => {
+    const n = Number(v?.[c.id] ?? (c.id === "strait" && Number.isInteger(old) ? old : 1));
+    return [c.id, Number.isInteger(n) ? Math.min(missionsOf(c.id).length, Math.max(1, n)) : 1];
+  }));
+};
+const positionIn = (i) => missionsOf(MISSIONS[i].campaign).findIndex((m) => m.index === i);
+const needsBombs = (i) => MISSIONS[i]?.waves.some((w) => w.carriers && !w.decor);
 // best star rating per mission, 0 = not yet won
 const storedStars = () => {
   try { const v = JSON.parse(readStore("strait-stars", "[]")); return MISSIONS.map((_, i) => (Number.isInteger(v?.[i]) ? Math.min(3, Math.max(0, v[i])) : 0)); } catch { return MISSIONS.map(() => 0); }
@@ -30,7 +42,16 @@ export function App() {
   const [best, setBest] = useState(() => Number(readStore("strait-best", 0)) || 0);
   const [aircraftId, setAircraftId] = useState(storedAircraft);
   const [unlocked, setUnlocked] = useState(storedUnlocked);
-  const [mission, setMission] = useState(() => storedUnlocked() - 1);   // -1 is survival
+  const [mission, setMission] = useState(() => storedUnlocked().strait - 1);   // -1 is survival
+  const campaign = mission >= 0 ? campaignOf(mission).id : "strait", camp = CAMPAIGNS.find((c) => c.id === campaign);
+  const isUnlocked = (i) => positionIn(i) < (unlocked[MISSIONS[i].campaign] ?? 1);
+  // the newest open mission of a campaign when its tab is chosen
+  const chooseCampaign = (id) => { const list = missionsOf(id); setMission(list[Math.min(list.length, unlocked[id] ?? 1) - 1].index); };
+  // historical missions fly that campaign's aircraft: the player's pick, unless the mission needs the bomber
+  const [picks, setPicks] = useState(() => { try { return JSON.parse(readStore("strait-picks", "{}")) || {}; } catch { return {}; } });
+  const roster = camp.aircraft, aircraftLocked = mission >= 0 && needsBombs(mission);
+  const flying = campaign === "strait" ? aircraftId : aircraftLocked ? MISSIONS[mission].aircraft : roster.includes(picks[campaign]) ? picks[campaign] : MISSIONS[mission].aircraft;
+  const pickAircraft = (id) => { if (campaign === "strait") setAircraftId(id); else setPicks((p) => { const next = { ...p, [campaign]: id }; writeStore("strait-picks", JSON.stringify(next)); return next; }); };
   const [touchUi] = useState(coarsePointer);
   const [stars, setStars] = useState(storedStars);
   // gamepad buttons that act outside the flight model: Start takes off, pauses or resumes; Y toggles the view
@@ -51,14 +72,16 @@ export function App() {
   const livery = liveryUnlocked(liveryById(liveryId), rankFor(profile.xp).index) ? liveryById(liveryId) : LIVERIES[0];
   useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
-  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
+  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };
   const begin = () => {
-    setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled) setFilm({ mission, then: "play" }); else start(aircraftId, mission); };
+    setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission); };
   const endFilm = () => {
     const f = film; setFilm(null);
-    if (f?.then === "play") start(aircraftId, f.mission);
+    if (f?.then === "play") start(flying, f.mission);
   };
+  // the title and the films show the chosen campaign's theatre behind them
+  useEffect(() => { if (hud.phase !== "playing") preview(camp.theatre, camp.fighter); }, [camp.theatre, camp.fighter, hud.phase, preview]);
   padRef.current = (command) => {
     if (film) { if (command === "start") endFilm(); return; }
     if (command === "view") toggleView();
@@ -72,9 +95,9 @@ export function App() {
   useEffect(() => { writeStore("strait-aircraft", aircraftId); }, [aircraftId]);
   useEffect(() => {
     if (hud.phase !== "won" || hud.mission < 0) return;
-    const next = Math.min(MISSIONS.length, hud.mission + 2);
-    setUnlocked((current) => { const value = Math.max(current, next); writeStore("strait-campaign", value); return value; });
-    setMission(Math.min(MISSIONS.length - 1, hud.mission + 1));
+    const c = MISSIONS[hud.mission].campaign, list = missionsOf(c), pos = positionIn(hud.mission);
+    setUnlocked((current) => { const value = { ...current, [c]: Math.min(list.length, Math.max(current[c] ?? 1, pos + 2)) }; writeStore("strait-unlocks", JSON.stringify(value)); return value; });
+    setMission(list[Math.min(list.length - 1, pos + 1)].index);
     setStars((current) => {
       if ((current[hud.mission] ?? 0) >= hud.stars) return current;
       const next = current.slice(); next[hud.mission] = hud.stars; writeStore("strait-stars", JSON.stringify(next)); return next;
@@ -121,30 +144,35 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleView, start, aircraftId, mission, hud.phase, paused, setPaused, storyEnabled]);   // eslint-disable-line react-hooks/exhaustive-deps -- begin() reads these
+  }, [toggleView, start, flying, mission, hud.phase, paused, setPaused, storyEnabled]);   // eslint-disable-line react-hooks/exhaustive-deps -- begin() reads these
 
   return (
     <main className={`game phase-${hud.phase} ${paused ? "is-paused" : ""} ${film ? "film-on" : ""} ${reducedMotion ? "reduced-motion" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
       {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
-      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(aircraftId, hud.mission))} onQuit={quit} />
+      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission))} onQuit={quit} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
         hud={hud}
         best={best}
         newBest={(hud.phase === "over" || hud.phase === "won") && hud.score > runStartBestRef.current}
+        campaign={campaign}
+        onCampaignChange={chooseCampaign}
         mission={mission}
         onMissionChange={setMission}
-        unlocked={unlocked}
+        isUnlocked={isUnlocked}
+        roster={roster}
+        aircraftLocked={aircraftLocked}
+        hasFilm={mission >= 0 && filmFor(mission).length > 0}
         stars={stars}
         profile={profile}
         lastRun={lastRun}
         livery={livery.id}
         onLiveryChange={setLiveryId}
         touchUi={touchUi}
-        aircraftId={aircraftId}
-        onAircraftChange={setAircraftId}
+        aircraftId={flying}
+        onAircraftChange={pickAircraft}
         soundEnabled={soundEnabled}
         onSoundChange={setSoundEnabled}
         reducedMotion={reducedMotion}

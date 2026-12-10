@@ -1,7 +1,7 @@
 // "Pip", the wingman on the radio: short, friendly lines picked from simulation events.
 // Pure: returns a line (or "") for a batch of events; the caller rate-limits and shows it.
 const LINES = {
-  start: ["Pip here! I've got your six.", "Wheels up! Let's keep the strait blue.", "Ready when you are, flight lead!"],
+  start: ["Pip here! I've got your six.", "Wheels up! Let's keep the sky blue.", "Ready when you are, flight lead!"],
   wave: ["Bandits on the scope!", "Here they come, stay sharp!", "Heads up, new contacts!"],
   ships: ["Ships below! Mind the flak.", "Patrol boats spotted. Watch those guns!"],
   boss: ["That's the flagship! Big one, big one!", "Flagship inbound. You can do this!"],

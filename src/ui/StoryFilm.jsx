@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { filmFor, STORY } from "../game/story.js";
+import { chapterFor, filmFor } from "../game/story.js";
 
-// Chart of the central Pacific: stylised coastlines and the places the story names. Coordinates are illustrative.
-const MARKS = {
+// Charts of the central Pacific and of the Channel: stylised coastlines and the places the story names. Coordinates are illustrative.
+const PACIFIC = {
   pearl: { x: 800, y: 215, label: "PEARL HARBOR" },
   midway: { x: 500, y: 150, label: "MIDWAY" },
   west: { x: 190, y: 190, label: "INVASION FORCE" },
@@ -10,8 +10,17 @@ const MARKS = {
   "us-carriers": { x: 640, y: 95, label: "TF 16 · TF 17" },
 };
 
-function Chart({ mark }) {
-  const m = MARKS[mark];
+const CHANNEL = {
+  london: { x: 560, y: 150, label: "LONDON" },
+  kenley: { x: 545, y: 215, label: "KENLEY · BIGGIN HILL" },
+  radar: { x: 760, y: 255, label: "CHAIN HOME" },
+  convoy: { x: 600, y: 330, label: "CONVOY" },
+  france: { x: 640, y: 420, label: "LUFTWAFFE AIRFIELDS" },
+};
+const HOSTILE = new Set(["carriers", "west", "france"]);
+
+function Chart({ mark, campaign }) {
+  const MARKS = campaign === "britain" ? CHANNEL : PACIFIC, m = MARKS[mark];
   // a portrait screen shows a window of the chart centred on the place the scene names
   const portrait = typeof window !== "undefined" && window.innerHeight > window.innerWidth;
   const left = Math.min(520, Math.max(0, (m?.x ?? 500) - 240));
@@ -23,17 +32,27 @@ function Chart({ mark }) {
       </defs>
       <rect width="1000" height="500" fill="url(#film-paper)" />
       <rect width="1000" height="500" fill="url(#film-grid)" />
-      <path d="M0 40 Q60 20 110 60 L140 130 Q90 170 40 150 L0 160Z" fill="rgba(70,52,30,.55)" />
-      <path d="M790 205 l14 -6 l10 8 l-6 10 l-14 2Z M830 223 l10 -2 l6 8 l-10 6Z M860 237 l8 -2 l8 10 l-12 4Z" fill="rgba(70,52,30,.7)" />
-      <circle cx="500" cy="150" r="7" fill="none" stroke="rgba(70,52,30,.8)" strokeWidth="2" />
+      {campaign === "britain" ? (
+        <>
+          <path d="M0 0H1000V240Q930 250 880 280Q800 300 720 285Q640 300 560 290Q440 300 330 285Q200 300 60 320L0 330Z" fill="rgba(70,52,30,.55)" />
+          <path d="M560 150Q700 140 820 165Q900 170 1000 160" fill="none" stroke="rgba(60,90,120,.7)" strokeWidth="5" />
+          <path d="M260 500Q380 400 520 395Q640 385 760 380Q880 360 1000 365V500Z" fill="rgba(70,52,30,.55)" />
+        </>
+      ) : (
+        <>
+          <path d="M0 40 Q60 20 110 60 L140 130 Q90 170 40 150 L0 160Z" fill="rgba(70,52,30,.55)" />
+          <path d="M790 205 l14 -6 l10 8 l-6 10 l-14 2Z M830 223 l10 -2 l6 8 l-10 6Z M860 237 l8 -2 l8 10 l-12 4Z" fill="rgba(70,52,30,.7)" />
+          <circle cx="500" cy="150" r="7" fill="none" stroke="rgba(70,52,30,.8)" strokeWidth="2" />
+        </>
+      )}
       {Object.entries(MARKS).map(([key, p]) => (
         <g key={key} opacity={key === mark ? 1 : 0.45}>
-          <circle cx={p.x} cy={p.y} r={key === mark ? 5 : 3} fill={key === "carriers" || key === "west" ? "#8a2a1a" : "#1f3550"} />
-          <text x={p.x + 12} y={p.y + 4} fontSize="15" letterSpacing="3" fill={key === "carriers" || key === "west" ? "#7a2414" : "#1f3550"}>{p.label}</text>
+          <circle cx={p.x} cy={p.y} r={key === mark ? 5 : 3} fill={HOSTILE.has(key) ? "#8a2a1a" : "#1f3550"} />
+          <text x={p.x + 12} y={p.y + 4} fontSize="15" letterSpacing="3" fill={HOSTILE.has(key) ? "#7a2414" : "#1f3550"}>{p.label}</text>
         </g>
       ))}
       {m && <circle className="film-ping" cx={m.x} cy={m.y} r="10" fill="none" stroke="#7a2414" strokeWidth="2" />}
-      <path d="M200 40 Q340 30 470 140" fill="none" stroke="rgba(122,36,20,.55)" strokeWidth="2" strokeDasharray="6 8" />
+      <path d={campaign === "britain" ? "M640 410 Q600 280 560 160" : "M200 40 Q340 30 470 140"} fill="none" stroke="rgba(122,36,20,.55)" strokeWidth="2" strokeDasharray="6 8" />
       <g transform="translate(930 440)" stroke="rgba(60,40,20,.6)" fill="none"><circle r="22" /><path d="M0 -30V30M-30 0H30" /></g>
     </svg>
   );
@@ -61,10 +80,10 @@ export function StoryFilm({ mission, onDone }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [next, back]);
   if (!scenes.length) return null;
-  const s = scenes[i], chapter = STORY[mission];
+  const s = scenes[i], chapter = chapterFor(mission);
   return (
     <div className={`film film-${s.view}`} role="dialog" aria-modal="true" aria-labelledby="film-title" onClick={(e) => { if (!e.target.closest("button")) next(); }}>
-      {s.view === "map" && <Chart mark={s.mark} />}
+      {s.view === "map" && <Chart mark={s.mark} campaign={chapter?.campaign} />}
       <div className="film-grain" aria-hidden="true" />
       <header className="film-top">
         <div className="film-time" key={`t${i}`}>{s.time}</div>

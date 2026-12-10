@@ -11,12 +11,13 @@ test("HUD exposes score, wave, kills, hull and missile semantics", () => {
   assert.match(hud, /aria-label="Kills"/);
   assert.match(hud, /role="progressbar"/);
   assert.match(hud, /aria-valuenow=\{hud\.hull\}/);
-  assert.match(hud, /Missiles \$\{hud\.missiles\}/);
+  assert.match(hud, /\$\{arms\.toLowerCase\(\)\} \$\{hud\.missiles\} of \$\{armsMax\}/); assert.match(hud, /GUNS ONLY/); assert.match(hud, /BOMBS/);
+  assert.match(hud, /role="status"/); assert.match(hud, /BOMBERS THROUGH LOSES/);
 });
 
 test("title sheet has the name, the hangar built from aircraft data, settings and a start button", () => {
   assert.match(overlays, /BLUE STRAIT/);
-  assert.match(overlays, /AIRCRAFT\.map/);
+  assert.match(overlays, /roster\.map\(\(id\) => AIRCRAFT\[id\]\)/);
   assert.match(overlays, /silhouettePath\(aircraft\)/);
   assert.match(overlays, /aria-pressed=/);
   assert.match(overlays, /Take off/);
@@ -26,7 +27,8 @@ test("title sheet has the name, the hangar built from aircraft data, settings an
 });
 
 test("title sheet offers the campaign missions, survival and touch help; the HUD has touch controls and a flagship bar", () => {
-  assert.match(overlays, /MISSIONS\.map/);
+  assert.match(overlays, /role="tablist"/); assert.match(overlays, /role="tab"/); assert.match(overlays, /aria-selected=\{campaign === c\.id\}/);
+  assert.match(overlays, /missionsOf\(campaign\)\.map/); assert.match(overlays, /MISSION FAILED/);
   assert.match(overlays, /Survival/);
   assert.match(overlays, /Next mission/);
   assert.match(overlays, /Left thumb/);
