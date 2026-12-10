@@ -6,6 +6,7 @@ Pick an F-35, J-35, Su-57 or KF-21, then fly either the five-mission campaign or
 
 - **Campaign**: fighters, aces, patrol ships with flak guns, and a flagship boss in the last mission. Winning a mission unlocks the next one. Each win is rated 1–3 stars by how much hull you have left, and only your best rating per mission is kept.
 - **Story films**: before each campaign mission there is a short interactive film told from the real Battle of Midway (3–7 June 1942), with timestamps, a chart of the Pacific, serif captions and film grain over a sepia view of the strait. Press Space or tap to go on, ← to go back, Esc to skip. You can turn the films off on the title screen, and **Watch the story** under a mission's brief replays its film. The history in the films is real; the modern jets you then fly are a game. Each film ends with a two-question **quick check** answered from what it just showed: every answer explains itself, each correct answer earns 50 XP (only once per question), and getting all ten right earns the Historian medal.
+- **Daily Sortie**: one Survival run a day with a twist that changes daily and is the same for every player: Aces High, Glass Cannon, Crystal Rain, Flak Alley or Swarm. The title shows today's twist, your best score today and your day streak 🔥 (days in a row with at least one Daily Sortie).
 - **Survival**: waves keep coming and get harder each time. Your best score is saved.
 - **Pickups**: aces, ships, the flagship and every third kill drop a crystal. Fly through it to get whatever you need most at that moment: repair, two more missiles, or overdrive (gun damage doubled for 8 s).
 - **Pilot record**: every run adds XP (score ÷ 10) toward seven ranks, Cadet to Legend. Eleven medals (Rampage, Crown Breaker, Untouched, Fox Three, …) unlock the moment you earn one and show on the title screen.
@@ -14,7 +15,7 @@ Pick an F-35, J-35, Su-57 or KF-21, then fly either the five-mission campaign or
 - **Feedback in flight**: floating score numbers, streak callouts (DOUBLE KILL → LEGENDARY), and a short slow-motion beat when the flagship falls or a mission ends.
 - **Pause**: press `Esc` / `P`, or the gamepad's Start. A run also pauses on its own when you switch tabs or windows.
 
-Progress, stars, rank, medals, livery, best score and settings are saved in the browser (`localStorage`) only. There is no account, backend or leaderboard.
+Progress, stars, rank, medals, livery, Daily Sortie streak, best score and settings are saved in the browser (`localStorage`) only. There is no account, backend or leaderboard.
 
 ## Controls
 

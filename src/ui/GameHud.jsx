@@ -2,6 +2,8 @@ import { AIRCRAFT } from "../game/aircraft.js";
 import { CFG } from "../game/config.js";
 import { MISSIONS } from "../game/missions.js";
 import { Pip } from "./Pip.jsx";
+import { MODIFIERS } from "../game/daily.js";
+const modifierFor = (_day, id) => MODIFIERS.find((m) => m.id === id) || MODIFIERS[0];
 
 // Hold-to-act buttons for touch screens; pointer capture keeps a slid-off thumb from leaving the action stuck on.
 function HoldButton({ className, label, onHold }) {
@@ -35,6 +37,7 @@ export function GameHud({ hud, toast, callout, medalToast, radio, chase, touch, 
 
       <section className="chip hud-wave" aria-label="Wave">
         {mission && <div className="mission-name">{mission.name.toUpperCase()}</div>}
+        {!mission && hud.mod && <div className="mission-name">DAILY · {modifierFor(null, hud.mod).name.toUpperCase()}</div>}
         <div className="row"><span>WAVE {Math.max(1, hud.wave)}{mission ? ` / ${hud.missionWaves}` : ""}</span><span>{hud.hostile} HOSTILE{hud.ships ? ` · ${hud.ships} SHIP${hud.ships > 1 ? "S" : ""}` : ""}</span></div>
         <div className="track"><i style={{ width: `${cleared}%` }} /></div>
         {hud.overdrive > 0 && <div className="overdrive" role="status">OVERDRIVE · {hud.overdrive}s</div>}

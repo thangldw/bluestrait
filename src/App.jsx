@@ -7,6 +7,7 @@ import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
 import { StoryFilm } from "./ui/StoryFilm.jsx";
 import { QUIZ_XP, STORY } from "./game/story.js";
+import { dailyView, modifierFor, recordDaily, seedFor, tokyoDay } from "./game/daily.js";
 import { LIVERIES, liveryById, liveryUnlocked } from "./game/liveries.js";
 import { cleanProfile, earnedMedals, MEDALS, rankFor, xpForScore } from "./game/progress.js";
 import { readStore, writeStore } from "./storage.js";
@@ -38,6 +39,10 @@ export function App() {
   const onPad = (command) => padRef.current?.(command);
   const [profile, setProfile] = useState(storedProfile);
   const [lastRun, setLastRun] = useState(null);
+  const [dailyRecord, setDailyRecord] = useState(() => { try { return JSON.parse(readStore("strait-daily", "null")); } catch { return null; } });
+  const [dailyRun, setDailyRun] = useState(null);   // the day of the Daily Sortie being flown, else null
+  const [dailyResult, setDailyResult] = useState(null);
+  const today = tokyoDay();
   const [storyEnabled, setStoryEnabled] = useState(() => readStore("strait-story", "true") !== "false");
   const [film, setFilm] = useState(null);   // { mission, then: "play" | "back" } while a story film is showing
   // campaign missions open with their story film unless films are turned off
@@ -48,7 +53,9 @@ export function App() {
   useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
   const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
-  const begin = () => { if (mission >= 0 && storyEnabled) setFilm({ mission, then: "play" }); else start(aircraftId, mission); };
+  const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };
+  const begin = () => {
+    setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled) setFilm({ mission, then: "play" }); else start(aircraftId, mission); };
   const endFilm = (quiz) => {
     const f = film; setFilm(null);
     if (quiz && f) {
@@ -103,6 +110,12 @@ export function App() {
     setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
     setLastRun((run) => ({ medals: run?.medals ?? [], xp: gain, rankUp: rankFor(next.xp).index > rankFor(profile.xp).index }));
   }, [hud.phase]);   // eslint-disable-line react-hooks/exhaustive-deps -- bank once per run end, with that moment's score and profile
+  // a finished Daily Sortie updates today's best and the day streak
+  useEffect(() => {
+    if (hud.phase !== "over" || !dailyRun) return;
+    const next = recordDaily(dailyRecord, dailyRun, hud.score);
+    setDailyRecord(next); writeStore("strait-daily", JSON.stringify(next)); setDailyResult(next); setDailyRun(null);
+  }, [hud.phase]);   // eslint-disable-line react-hooks/exhaustive-deps -- once per run end
   useEffect(() => {
     if (hud.phase !== "over" && hud.phase !== "won") return;
     setBest((current) => { const next = Math.max(current, hud.score); writeStore("strait-best", next); return next; });
@@ -127,7 +140,7 @@ export function App() {
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
       {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
-      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => start(aircraftId, hud.mission)} onQuit={quit} />
+      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(aircraftId, hud.mission))} onQuit={quit} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
         hud={hud}
@@ -148,6 +161,8 @@ export function App() {
         onSoundChange={setSoundEnabled}
         reducedMotion={reducedMotion}
         onReducedMotionChange={setReducedMotion}
+        daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
+        onFlyDaily={flyDaily}
         storyEnabled={storyEnabled}
         onStoryChange={setStoryEnabled}
         onWatchStory={() => setFilm({ mission, then: "back" })}

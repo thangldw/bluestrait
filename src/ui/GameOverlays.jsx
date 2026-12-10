@@ -4,6 +4,8 @@ import { PilotPanel } from "./PilotPanel.jsx";
 import { LIVERIES, liveryUnlocked } from "../game/liveries.js";
 import { RANKS, rankFor } from "../game/progress.js";
 import { Pip } from "./Pip.jsx";
+import { DailyCard } from "./DailyCard.jsx";
+import { modifierFor } from "../game/daily.js";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
 
@@ -71,7 +73,7 @@ function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionC
   );
 }
 
-export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, onStart }) {
+export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
@@ -81,7 +83,8 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
       <div className="sheet">
         {ended ? (
           <>
-            <div className="eyebrow">{won ? `MISSION COMPLETE · ${MISSIONS[hud.mission].name.toUpperCase()}` : "SHOT DOWN"}{newBest ? " · NEW BEST" : ""}</div>
+            <div className="eyebrow">{won ? `MISSION COMPLETE · ${MISSIONS[hud.mission].name.toUpperCase()}` : daily?.result ? `DAILY SORTIE · ${modifierFor(daily.result.day).name.toUpperCase()}` : "SHOT DOWN"}{daily?.result?.newBest ? " · TODAY'S BEST" : newBest ? " · NEW BEST" : ""}</div>
+            {daily?.result && <p className="daily-result">🔥 {daily.result.streak}-day streak · today's best {daily.result.best.toLocaleString("en-US")}</p>}
             {won && <div className="stars big" aria-label={`${hud.stars} of 3 stars`}>{[0, 1, 2].map((k) => <i key={k} className={k < hud.stars ? "on" : ""}>★</i>)}</div>}
             <h2>{finale ? "The strait is yours" : `${hud.kills} ${hud.kills === 1 ? "target" : "targets"} down`}</h2>
             <div className="results">
@@ -99,6 +102,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
             <p>Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.</p>
           </>
         )}
+        {daily && onFlyDaily && <DailyCard day={daily.day} view={daily.view} onFly={onFlyDaily} />}
         {profile && <PilotPanel profile={profile} lastRun={ended ? lastRun : null} />}
         <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} stars={stars} />
         <p className="brief">{brief}{mission >= 0 && onWatchStory && <> <button type="button" className="link-btn" onClick={onWatchStory}>Watch the story ›</button></>}</p>
