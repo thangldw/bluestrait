@@ -28,18 +28,3 @@ test("the film is a labelled modal with back, progress and skip, and keyboard ha
   assert.match(src, /aria-label="Previous scene"/); assert.match(src, /Skip film/); assert.match(src, /"Escape"/);
 });
 
-import { QUIZ_XP, quizFor } from "../src/game/story.js";
-test("every chapter ends with a two-question quick check with a valid answer and an explanation", async () => {
-  for (let m = 0; m < STORY.length; m++) {
-    const qs = quizFor(m);
-    assert.equal(qs.length, 2);
-    for (const q of qs) {
-      assert.ok(q.q && q.why && q.options.length === 3);
-      assert.ok(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length);
-      assert.equal(new Set(q.options).size, q.options.length);
-    }
-  }
-  assert.deepEqual(quizFor(9), []); assert.ok(QUIZ_XP > 0);
-  const src = await readFile(new URL("../src/ui/StoryFilm.jsx", import.meta.url), "utf8");
-  assert.match(src, /QUICK CHECK/); assert.match(src, /role="status"/); assert.match(src, /aria-label="Answers"/);
-});

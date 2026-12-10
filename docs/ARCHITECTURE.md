@@ -9,7 +9,7 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 | Rendering | `src/game/world.js` | three.js scene: sky, displaced terrain sharing `terrainHeight(x, z)` with the sea depth texture, instanced clouds, procedural aircraft meshes, tracers, missiles, HDR + bloom + ACES. |
 | Symbology | `src/game/overlay.js` | 2D canvas: pitch ladder, heading tape, target boxes, pickup markers, lock diamond, lead ring, radar, warnings, cockpit frame. |
 | Audio | `src/game/audio.js` | WebAudio synthesis driven by simulation events; inert without `AudioContext`. |
-| UI | `src/App.jsx`, `src/ui/*`, `src/styles.css` | Title (missions with stars, hangar), HUD (touch buttons, flagship bar, overdrive), pause menu, results. Persistence keys: `strait-campaign`, `strait-stars`, `strait-pilot` (`{ xp, medals }`), `strait-livery`, `strait-story`, `strait-quiz`, `strait-daily`, `strait-best`, `strait-aircraft`, `strait-sound`, `strait-reduced-motion`. |
+| UI | `src/App.jsx`, `src/ui/*`, `src/styles.css` | Title (missions with stars, hangar), HUD (touch buttons, flagship bar, overdrive), pause menu, results. Persistence keys: `strait-campaign`, `strait-stars`, `strait-pilot` (`{ xp, medals }`), `strait-livery`, `strait-story`, `strait-daily`, `strait-best`, `strait-aircraft`, `strait-sound`, `strait-reduced-motion`. |
 
 ## Constraints
 
@@ -45,7 +45,7 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 
 ## Story films
 
-`story.js` holds one chapter per campaign mission (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the opening disclaimer to the first film. Each chapter also has a two-question `quiz` (`quizFor`); `StoryFilm` shows it after the last scene and reports `{ correct, total }` to `App.endFilm`, which keeps the best score per chapter in `strait-quiz`, grants `QUIZ_XP` only for improvements, and awards the `historian` medal when every chapter is perfect. `src/ui/StoryFilm.jsx` renders the film as a modal over the live title flyover; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
+`story.js` holds one chapter per campaign mission (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the opening disclaimer to the first film. `src/ui/StoryFilm.jsx` renders the film as a modal over the live title flyover; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
 
 ## Daily Sortie
 

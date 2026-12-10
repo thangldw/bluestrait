@@ -6,7 +6,6 @@ import { GameHud } from "./ui/GameHud.jsx";
 import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
 import { StoryFilm } from "./ui/StoryFilm.jsx";
-import { QUIZ_XP, STORY } from "./game/story.js";
 import { dailyView, modifierFor, recordDaily, seedFor, tokyoDay } from "./game/daily.js";
 import { LIVERIES, liveryById, liveryUnlocked } from "./game/liveries.js";
 import { cleanProfile, earnedMedals, MEDALS, rankFor, xpForScore } from "./game/progress.js";
@@ -56,23 +55,12 @@ export function App() {
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };
   const begin = () => {
     setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled) setFilm({ mission, then: "play" }); else start(aircraftId, mission); };
-  const endFilm = (quiz) => {
+  const endFilm = () => {
     const f = film; setFilm(null);
-    if (quiz && f) {
-      // best score per chapter is kept; XP only for answers better than the previous best, so replays can't farm it
-      let best = []; try { best = JSON.parse(readStore("strait-quiz", "[]")); } catch { best = []; }
-      if (!Array.isArray(best)) best = [];
-      const before = Number(best[f.mission]) || 0, gain = Math.max(0, quiz.correct - before) * QUIZ_XP;
-      best[f.mission] = Math.max(before, quiz.correct); writeStore("strait-quiz", JSON.stringify(best));
-      const perfect = STORY.every((c, n) => (Number(best[n]) || 0) >= c.quiz.length);
-      const medals = perfect && !profile.medals.includes("historian") ? [...profile.medals, "historian"] : profile.medals;
-      if (gain || medals !== profile.medals) { const next = { xp: profile.xp + gain, medals }; setProfile(next); writeStore("strait-pilot", JSON.stringify(next)); }
-      if (medals !== profile.medals) setMedalToast({ text: "MEDAL · HISTORIAN", at: performance.now() });
-    }
     if (f?.then === "play") start(aircraftId, f.mission);
   };
   padRef.current = (command) => {
-    if (film) { if (command === "start") endFilm(null); return; }
+    if (film) { if (command === "start") endFilm(); return; }
     if (command === "view") toggleView();
     else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else begin(); }
   };

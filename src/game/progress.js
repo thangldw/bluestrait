@@ -22,8 +22,6 @@ export const MEDALS = [
   { id: "missileer", name: "Fox Three", hint: "Three missile kills in one run", icon: "➶", test: (r) => r.missileKills >= 3 },
   { id: "collector", name: "Scavenger", hint: "Take five pickups in one run", icon: "✚", test: (r) => r.pickups >= 5 },
   { id: "survivor", name: "Iron Wall", hint: "Reach wave 10 in Survival", icon: "▲", test: (r) => r.mission < 0 && r.wave >= 10 },
-  // awarded by the story quick checks (App.jsx), not by a run
-  { id: "historian", name: "Historian", hint: "Answer every story quick check correctly", icon: "✎", test: () => false },
   { id: "three-stars", name: "Flawless", hint: "Win a mission with three stars", icon: "★", test: (r) => r.stars === 3 },
 ];
 
