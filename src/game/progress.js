@@ -25,7 +25,8 @@ export const MEDALS = [
   { id: "three-stars", name: "Flawless", hint: "Win a mission with three stars", icon: "★", test: (r) => r.stars === 3 },
 ];
 
-export const newRun = (mission = -1) => ({ mission, kills: 0, aces: 0, ships: 0, boss: 0, streak: 0, maxStreak: 0, missileKills: 0, pickups: 0, wave: 0, hitThisWave: false, cleanWaves: 0, stars: 0 });
+// `types`: aircraft types shot down (for the logbook); `bombers`, `wins`, `threeStars`, `flights` feed the daily contracts.
+export const newRun = (mission = -1) => ({ mission, types: [], bombers: 0, wins: 0, threeStars: 0, flights: 1, kills: 0, aces: 0, ships: 0, boss: 0, streak: 0, maxStreak: 0, missileKills: 0, pickups: 0, wave: 0, hitThisWave: false, cleanWaves: 0, stars: 0 });
 
 // Fold one batch of simulation events into the run. Returns the callout to show for a kill streak, if any.
 export function foldEvents(run, events) {
@@ -33,12 +34,14 @@ export function foldEvents(run, events) {
   for (const e of events) {
     if (e.type === "kill") {
       run.kills++; run.streak++; run.maxStreak = Math.max(run.maxStreak, run.streak);
+      if (Number.isInteger(e.aircraft) && !run.types.includes(e.aircraft)) run.types.push(e.aircraft);
+      if (e.bomber) run.bombers++;
       if (e.ace) run.aces++; if (e.ground) run.ships++; if (e.boss) run.boss++; if (e.byMissile) run.missileKills++;
       callout = STREAK_CALLOUTS[run.streak] || callout;
     } else if (e.type === "hurt") { run.streak = 0; run.hitThisWave = true; }
     else if (e.type === "pickup") run.pickups++;
     else if (e.type === "wave") { run.wave = e.wave; run.hitThisWave = false; }
-    else if (e.type === "clear" || e.type === "won") { if (!run.hitThisWave && run.wave > 0) run.cleanWaves++; if (e.type === "won") run.stars = e.stars || 0; }
+    else if (e.type === "clear" || e.type === "won") { if (!run.hitThisWave && run.wave > 0) run.cleanWaves++; if (e.type === "won") { run.stars = e.stars || 0; run.wins = 1; run.threeStars = run.stars === 3 ? 1 : 0; } }
   }
   return callout;
 }

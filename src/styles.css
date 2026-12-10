@@ -372,3 +372,43 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .goal { display: grid; gap: 4px; font: 700 12px var(--display); letter-spacing: 0.14em; color: #78c8ff; }
 .goal.danger { color: var(--danger); }
 .goal .track i { background: linear-gradient(90deg, #78c8ff, var(--accent)); }
+
+/* daily contracts: three goals with bars that fill across runs; the card glows gold when all are done */
+.contracts { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(124, 92, 255, 0.12), rgba(56, 225, 255, 0.06)); }
+.contracts header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.contracts header small { font: 600 11px var(--display); letter-spacing: 0.16em; color: var(--dim); }
+.contracts-gift { font: 700 12px var(--display); letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px; background: rgba(255, 209, 102, 0.14); color: var(--gold); }
+.contracts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.contracts li { display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; align-items: center; }
+.contracts li .track { grid-column: 2 / 4; height: 5px; }
+.contracts li .track i { background: linear-gradient(90deg, var(--accent), var(--gold)); }
+.contract-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-size: 13px; grid-row: span 2; }
+.contract-text { font-size: 14px; }
+.contract-count { font: 700 13px var(--display); color: var(--dim); }
+.contracts li.done .contract-icon { background: var(--gold); color: #1a1200; animation: contract-pop 0.5s ease-out; }
+.contracts li.done .contract-text { color: var(--dim); text-decoration: line-through; text-decoration-color: rgba(255, 209, 102, 0.6); }
+.contracts.all-done { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.4), 0 0 24px rgba(255, 209, 102, 0.15); }
+@keyframes contract-pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.logbook-open { justify-self: start; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: var(--ink); font: 700 13px var(--display); letter-spacing: 0.06em; cursor: pointer; }
+.logbook-open:hover { border-color: var(--accent); }
+.logbook-open:focus-visible, .logbook-close:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* logbook: a modal album of collectible aircraft cards */
+.logbook { width: min(920px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 20px; border: 1px solid var(--line); border-radius: 22px; color: var(--ink); background: linear-gradient(170deg, #142238, #0b1424); }
+.logbook::backdrop { background: rgba(4, 8, 16, 0.7); backdrop-filter: blur(4px); }
+.logbook header { position: relative; padding-right: 40px; }
+.logbook h2 { margin: 0; font: 700 28px var(--display); }
+.logbook header p { margin: 4px 0 10px; color: var(--dim); }
+.logbook-close { position: absolute; top: 0; right: 0; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: var(--ink); cursor: pointer; }
+.logbook-progress { margin-bottom: 14px; }
+.logbook-progress i { background: linear-gradient(90deg, var(--gold), var(--accent)); }
+.logbook ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.logbook li { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 12px 8px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); }
+.logbook li svg { width: 64px; height: 64px; }
+.logbook li.unknown svg path { fill: rgba(255, 255, 255, 0.08); }
+.logbook li.got { background: linear-gradient(160deg, rgba(255, 209, 102, 0.1), rgba(56, 225, 255, 0.06)); }
+.logbook li b { font: 700 14px var(--display); }
+.logbook li small { font-size: 11px; color: var(--dim); }
+.logbook li.unknown b { color: var(--dim); }
+.reduced-motion .contracts li.done .contract-icon { animation: none; }
+@media (max-width: 560px) { .logbook ul { grid-template-columns: repeat(2, 1fr); } }

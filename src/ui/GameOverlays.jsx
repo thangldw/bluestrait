@@ -5,6 +5,7 @@ import { LIVERIES, liveryUnlocked } from "../game/liveries.js";
 import { RANKS, rankFor } from "../game/progress.js";
 import { Pip } from "./Pip.jsx";
 import { DailyCard } from "./DailyCard.jsx";
+import { ContractsCard } from "./ContractsCard.jsx";
 import { modifierFor } from "../game/daily.js";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
@@ -93,7 +94,7 @@ function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionC
   );
 }
 
-export function GameOverlays({ hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
+export function GameOverlays({ contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const camp = CAMPAIGNS.find((c) => c.id === campaign) || CAMPAIGNS[0];
@@ -129,6 +130,7 @@ export function GameOverlays({ hud, best, newBest, campaign, onCampaignChange, m
         )}
         {daily && onFlyDaily && <DailyCard day={daily.day} view={daily.view} onFly={onFlyDaily} />}
         {profile && <PilotPanel profile={profile} lastRun={ended ? lastRun : null} />}
+        {contracts && daily && <ContractsCard day={daily.day} record={contracts} logCount={logCount} logTotal={AIRCRAFT.length} onOpenLogbook={onOpenLogbook} />}
         <Campaigns campaign={campaign} onChange={onCampaignChange} />
         <Missions campaign={campaign} mission={mission} onChange={onMissionChange} isUnlocked={isUnlocked} stars={stars} />
         <p className="brief">{brief}{hasFilm && onWatchStory && <> <button type="button" className="link-btn" onClick={onWatchStory}>Watch the story ›</button></>}</p>

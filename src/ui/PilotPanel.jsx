@@ -18,7 +18,7 @@ export function PilotPanel({ profile, lastRun }) {
           </div>
           <small>{rank.next === null ? `${profile.xp.toLocaleString("en-US")} XP · top rank` : `${profile.xp.toLocaleString("en-US")} / ${rank.next.toLocaleString("en-US")} XP`}</small>
         </div>
-        {lastRun && lastRun.xp > 0 && <span className="xp-gain">+{lastRun.xp.toLocaleString("en-US")} XP{lastRun.rankUp ? " · RANK UP" : ""}</span>}
+        {lastRun && lastRun.xp > 0 && <span className="xp-gain">+{lastRun.xp.toLocaleString("en-US")} XP{lastRun.contractXp ? ` · ${lastRun.contractXp} from contracts` : ""}{lastRun.logged?.length ? ` · ${lastRun.logged.length} new in logbook` : ""}{lastRun.rankUp ? " · RANK UP" : ""}</span>}
       </div>
       <ul className="medals" aria-label={`Medals, ${profile.medals.length} of ${MEDALS.length}`}>
         {MEDALS.map((m) => {

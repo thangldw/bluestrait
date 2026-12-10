@@ -11,6 +11,9 @@ import { dailyView, modifierFor, recordDaily, seedFor, tokyoDay } from "./game/d
 import { LIVERIES, liveryById, liveryUnlocked } from "./game/liveries.js";
 import { cleanProfile, earnedMedals, MEDALS, rankFor, xpForScore } from "./game/progress.js";
 import { readStore, writeStore } from "./storage.js";
+import { applyRun, cleanContracts } from "./game/contracts.js";
+import { cleanLogbook, logRun } from "./game/logbook.js";
+import { Logbook } from "./ui/Logbook.jsx";
 import { shouldIgnoreKey } from "./input.js";
 
 const storedAircraft = () => { const id = Number(readStore("strait-aircraft", 0)); return Number.isInteger(id) && id >= 0 && id < AIRCRAFT.length ? id : 0; };
@@ -72,6 +75,10 @@ export function App() {
   const livery = liveryUnlocked(liveryById(liveryId), rankFor(profile.xp).index) ? liveryById(liveryId) : LIVERIES[0];
   useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
+  const [contracts, setContracts] = useState(() => { try { return cleanContracts(JSON.parse(readStore("strait-contracts", "null")), tokyoDay()); } catch { return cleanContracts(null, tokyoDay()); } });
+  const [logbook, setLogbook] = useState(() => { try { return cleanLogbook(JSON.parse(readStore("strait-logbook", "[]"))); } catch { return []; } });
+  const [logbookOpen, setLogbookOpen] = useState(false);
+  const contractsToday = contracts.day === today ? contracts : cleanContracts(null, today);
   const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };
   const begin = () => {
@@ -117,9 +124,14 @@ export function App() {
   useEffect(() => {
     if (hud.phase === "playing" && hud.score === 0) setLastRun(null);
     if (hud.phase !== "over" && hud.phase !== "won") return;
-    const gain = xpForScore(hud.score), next = { ...profile, xp: profile.xp + gain };
+    // the run also fills today's contracts (bonus XP) and adds new aircraft to the logbook
+    const run = runRef.current, c = applyRun(contracts, today, run), lb = logRun(logbook, run, hud.aircraftId);
+    setContracts(c.record); writeStore("strait-contracts", JSON.stringify(c.record));
+    if (lb.added.length) { setLogbook(lb.list); writeStore("strait-logbook", JSON.stringify(lb.list)); }
+    if (c.completed.length || lb.added.length) setMedalToast({ text: c.bonus ? "ALL CONTRACTS DONE · PIP'S GIFT" : c.completed.length ? `CONTRACT · ${c.completed[0].text.toUpperCase()}` : `NEW IN LOGBOOK · ${AIRCRAFT[lb.added[lb.added.length - 1]].name.toUpperCase()}`, at: performance.now() });
+    const gain = xpForScore(hud.score) + c.xp, next = { ...profile, xp: profile.xp + gain };
     setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
-    setLastRun((run) => ({ medals: run?.medals ?? [], xp: gain, rankUp: rankFor(next.xp).index > rankFor(profile.xp).index }));
+    setLastRun((r) => ({ medals: r?.medals ?? [], xp: gain, contractXp: c.xp, logged: lb.added, rankUp: rankFor(next.xp).index > rankFor(profile.xp).index }));
   }, [hud.phase]);   // eslint-disable-line react-hooks/exhaustive-deps -- bank once per run end, with that moment's score and profile
   // a finished Daily Sortie updates today's best and the day streak
   useEffect(() => {
@@ -151,6 +163,7 @@ export function App() {
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
       {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
+      <Logbook ids={logbook} open={logbookOpen} onClose={() => setLogbookOpen(false)} />
       <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission))} onQuit={quit} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
@@ -178,6 +191,9 @@ export function App() {
         reducedMotion={reducedMotion}
         onReducedMotionChange={setReducedMotion}
         daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
+        contracts={contractsToday}
+        logCount={logbook.length}
+        onOpenLogbook={() => setLogbookOpen(true)}
         onFlyDaily={flyDaily}
         storyEnabled={storyEnabled}
         onStoryChange={setStoryEnabled}
