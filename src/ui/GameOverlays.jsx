@@ -49,12 +49,14 @@ function Liveries({ selected, onSelect, xp }) {
   );
 }
 
+const EMBLEM = { strait: "🏝️", midway: "⚓", britain: "🛡️", pearl: "🌺", kure: "🌸", bodenplatte: "❄️", korea: "⛰️", hanoi: "⭐", aurora: "🌌", neon: "🌃" };
+
 function Campaigns({ campaign, onChange }) {
   return (
     <div className="campaigns" role="tablist" aria-label="Campaign">
       {CAMPAIGNS.map((c) => (
         <button key={c.id} type="button" role="tab" className={`campaign campaign-${c.id}`} aria-selected={campaign === c.id} onClick={() => onChange(c.id)}>
-          <small>{c.year}</small><b>{c.name}</b>
+          <span className="campaign-emblem" aria-hidden="true">{EMBLEM[c.id]}</span><small>{c.year}</small><b>{c.name}</b>
         </button>
       ))}
     </div>

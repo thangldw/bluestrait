@@ -13,6 +13,37 @@ export { terrainHeight, TERRAIN_PEAK };
 const shapeOf = (pts) => new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
 const slab = (pts, th, bevel) => new THREE.ExtrudeGeometry(shapeOf(pts), { depth: th, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, th / 2, 0);
 const HOSTILE_HULL = [[0.17, 0.1, 0.1], [0.15, 0.13, 0.1], [0.2, 0.08, 0.09], [0.13, 0.12, 0.15]];
+// National markings, painted on top and under each wing. Simplified: no swastikas or unit codes.
+const MARKING_OF = { 0: "usa", 1: "redstar", 2: "redstar", 3: "rok", 4: "usa", 5: "usa", 6: "japan", 7: "japan", 8: "raf", 9: "raf", 10: "cross", 11: "cross", 12: "cross", 13: "cross",
+  14: "vpaf", 15: "usa", 16: "usa", 17: "usa", 18: "redstar", 19: "japan", 20: "usa", 21: "usa", 22: "usa", 23: "japan", 24: "usa", 25: "cross", 30: "cross" };
+const disc = (r) => { const sh = new THREE.Shape(); sh.absarc(0, 0, r, 0, Math.PI * 2, false); return sh; };
+const star = (r) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.42 : r; i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } return sh; };
+const cross = (r, w) => { const sh = new THREE.Shape(); const q = [[-w, -r], [w, -r], [w, -w], [r, -w], [r, w], [w, w], [w, r], [-w, r], [-w, w], [-r, w], [-r, -w], [-w, -w]]; sh.moveTo(...q[0]); q.slice(1).forEach((p) => sh.lineTo(...p)); return sh; };
+// layers drawn bottom to top: [shape, linear colour]
+function markingLayers(kind, r) {
+  const W = [0.85, 0.85, 0.82], R = [0.6, 0.03, 0.03], B = [0.03, 0.06, 0.3], Y = [0.95, 0.75, 0.05], K = [0.02, 0.02, 0.02];
+  switch (kind) {
+    case "usa": return [[disc(r), B], [star(r * 0.95), W]];
+    case "raf": return [[disc(r), B], [disc(r * 0.66), W], [disc(r * 0.34), R]];
+    case "japan": return [[disc(r), W], [disc(r * 0.86), R]];
+    case "cross": return [[cross(r, r * 0.42), W], [cross(r * 0.82, r * 0.24), K]];
+    case "redstar": return [[star(r * 1.05), W], [star(r * 0.9), R]];
+    case "vpaf": return [[disc(r), Y], [disc(r * 0.82), R], [star(r * 0.72), Y]];
+    case "rok": return [[disc(r), W], [disc(r * 0.7), B], [new THREE.Shape().absarc(0, 0, r * 0.7, 0, Math.PI, false), R]];
+    default: return [];
+  }
+}
+function addMarkings(g, aircraft) {
+  const layers = markingLayers(MARKING_OF[aircraft.id], 1), wing = aircraft.wing;
+  if (!layers.length) return;
+  const maxX = Math.max(...wing.map((p) => p[0])), zs = wing.map((p) => p[1]), cz = zs.reduce((a, b) => a + b, 0) / zs.length;
+  const r = Math.min(0.62, (Math.max(...zs) - Math.min(...zs)) * 0.32, maxX * 0.18), x = maxX * 0.62;
+  for (const side of [1, -1]) for (const up of [1, -1]) layers.forEach(([shape, col], k) => {
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 16).rotateX(up > 0 ? -Math.PI / 2 : Math.PI / 2).scale(r, 1, r), new THREE.MeshStandardMaterial({ color: lin(...col), roughness: 0.6, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1 - k }));
+    m.position.set(x * side, up * (0.072 + k * 0.004), cz); g.add(m);
+  });
+}
+
 // Nose points down -z. `glow` is an optional texture for engine light; without it (tests, no DOM) the airframe is still complete.
 export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = {}) {
   const g = new THREE.Group(); g.name = `aircraft-${aircraft.id}`;
@@ -49,6 +80,7 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
   const rim = new THREE.Mesh(new THREE.ShapeGeometry([shapeOf(fullOutline(aircraft.body)), shapeOf(aircraft.wing), shapeOf(mirrorOutline(aircraft.wing)), shapeOf(aircraft.stab), shapeOf(mirrorOutline(aircraft.stab))]).rotateX(Math.PI / 2).scale(1.16, 1, 1.1),
     new THREE.MeshBasicMaterial({ color: hostile ? lin(1.9, 0.25, 0.3) : lin(0.2, 1.3, 1.8), transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   rim.position.y = -0.5; g.add(rim);
+  addMarkings(g, aircraft);
   g.userData.paint = { skin, skin2, base: c };
   g.rotation.order = "YXZ"; g.scale.setScalar(1.5);
   return g;
@@ -215,7 +247,7 @@ export function createWorld(canvas) {
         float bed=(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)?-60.:texture2D(uDepth,uv).r, depth=clamp(-bed/18.,0.,1.);
         vec3 V=normalize(cameraPosition-vW); vec2 q=vW.xz*.035;
         float a=vn(q+vec2(t*.6,t*.3))+.5*vn(q*2.3-vec2(t*.5,t*.8)), b=vn(q+vec2(5.2-t*.4,1.3+t*.5))+.5*vn(q*2.3+vec2(t*.7,3.1));
-        vec3 wn=normalize(vec3((a-.75)*.35*lod,1.,(b-.75)*.35*lod));
+        vec3 wn=normalize(vec3((a-.75)*.26*lod,1.,(b-.75)*.26*lod));
         vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a);
         c=mix(c,skyCol(reflect(-V,wn))*.85,(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.65);
         c=mix(c,vec3(.85,.9,.92),smoothstep(1.34,1.45,a+.4*vn(q*5.+t))*lod*.22*depth);   // whitecaps on open water
@@ -313,16 +345,29 @@ export function createWorld(canvas) {
   }
 
   // cumulus to fly around and through
-  const NC = 70, cloudGeo = new THREE.InstancedBufferGeometry();
-  cloudGeo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); cloudGeo.instanceCount = NC;
-  { const cp = new Float32Array(NC * 4); for (let i = 0; i < NC; i++) { const a = hash2(i, 1) * 6.283, r = 300 + hash2(i, 2) * 3200; cp.set([Math.cos(a) * r, 240 + hash2(i, 3) * 300, Math.sin(a) * r, 130 + hash2(i, 4) * 190], i * 4); }
+  // cumulus: 70 clouds, each a cluster of 7 puffs (a flat dark base, a rounded top), lit from the sun's side
+  const NC = 70, PUFFS = 7, cloudGeo = new THREE.InstancedBufferGeometry();
+  cloudGeo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); cloudGeo.instanceCount = NC * PUFFS;
+  { const cp = new Float32Array(NC * PUFFS * 4);
+    for (let i = 0; i < NC; i++) {
+      const a = hash2(i, 1) * 6.283, r = 300 + hash2(i, 2) * 3200, x = Math.cos(a) * r, y = 240 + hash2(i, 3) * 300, z = Math.sin(a) * r, size = 110 + hash2(i, 4) * 150;
+      for (let k = 0; k < PUFFS; k++) {
+        const u = hash2(i, 20 + k) * 6.283, d = k ? size * (0.35 + 0.5 * hash2(i, 40 + k)) : 0, lift = k ? size * 0.25 * hash2(i, 60 + k) : 0;
+        cp.set([x + Math.cos(u) * d * 1.3, y + lift, z + Math.sin(u) * d, size * (k ? 0.55 + 0.3 * hash2(i, 80 + k) : 0.9)], (i * PUFFS + k) * 4);
+      }
+    }
     cloudGeo.setAttribute("cP", new THREE.InstancedBufferAttribute(cp, 4)); }
   const clouds = new THREE.Mesh(cloudGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U,
-    vertexShader: "attribute vec4 cP;varying vec2 vU;varying float vD,vS;void main(){vec4 mv=viewMatrix*vec4(cP.xyz,1.);mv.xy+=position.xy*cP.w*vec2(1.5,1.);vU=position.xy;vD=-mv.z;vS=cP.w;gl_Position=projectionMatrix*mv;}",
-    fragmentShader: NOISE + `varying vec2 vU; varying float vD,vS;
-      void main(){ float n=vn(vU*2.2+vS)+.5*vn(vU*5.+vS*2.); float a=smoothstep(1.,.25,length(vU)+(.75-n)*.45)*smoothstep(1.,.72,max(abs(vU.x),abs(vU.y)));
-        vec3 c=mix(vec3(.5,.57,.7),vec3(.94,.95,.96),clamp(.5+vU.y*.5+(n-.75)*.5,0.,1.));
-        gl_FragColor=vec4(hazed(c,vD),a*.62*smoothstep(20.,vS*1.4,vD)*exp(-vD*.00022)); }` }));
+    vertexShader: `attribute vec4 cP;varying vec2 vU,vSun;varying float vD,vS,vH;const vec3 SUNV=vec3(-.4472,.4969,-.7354);
+      void main(){vec4 mv=viewMatrix*vec4(cP.xyz,1.);mv.xy+=position.xy*cP.w*vec2(1.25,1.);vU=position.xy;vD=-mv.z;vS=cP.w;vH=cP.y;
+        vSun=normalize((viewMatrix*vec4(SUNV,0.)).xy+1e-4);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: NOISE + `varying vec2 vU,vSun; varying float vD,vS,vH;
+      void main(){ float n=vn(vU*2.2+vS)+.5*vn(vU*5.+vS*2.);
+        float a=smoothstep(1.,.3,length(vU)+(.75-n)*.5)*smoothstep(-.95,-.55,vU.y+(n-.75)*.2)*smoothstep(1.,.75,max(abs(vU.x),abs(vU.y)));
+        // bright on the sun side and the top, blue-grey underneath, a silver edge toward the sun
+        float lit=clamp(.55+.45*dot(vU,vSun)+.35*vU.y+(n-.75)*.6,0.,1.);
+        vec3 c=mix(vec3(.42,.5,.64),vec3(1.,.98,.95),lit)+vec3(1.,.9,.75)*pow(max(dot(vU,vSun),0.),3.)*smoothstep(.5,.95,length(vU))*.35;
+        gl_FragColor=vec4(hazed(c,vD),a*.8*smoothstep(20.,vS*1.4,vD)*exp(-vD*.0002)); }` }));
   clouds.frustumCulled = false; clouds.renderOrder = 3; scene.add(clouds);
 
   const glow = (() => {
@@ -344,6 +389,18 @@ export function createWorld(canvas) {
   const enemyPool = Array.from({ length: CFG.maxEnemies }, () => ({})), enemyShown = new Array(CFG.maxEnemies).fill(null);
   const enemyMesh = (i, type) => { let m = enemyPool[i][type]; if (!m) { m = enemyPool[i][type] = buildAircraftGroup(AIRCRAFT[type], { hostile: true, glow }); m.visible = false; scene.add(m); } return m; };
   const enemyTrails = enemyPool.map(() => makeTrail(30, [2.6, 2.7, 3]));
+  // soft contact shadows under every aircraft, fading out with height above the ground or sea
+  const shadowTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 64; const c2 = cv.getContext("2d"), gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(0,0,0,.85)"); gr.addColorStop(0.55, "rgba(0,0,0,.4)"); gr.addColorStop(1, "rgba(0,0,0,0)"); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
+  const makeShadow = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0 })); m.renderOrder = 1; m.visible = false; scene.add(m); return m; };
+  const shadows = [makeShadow(), ...enemyPool.map(makeShadow)];
+  const placeShadow = (sh, o, size) => {
+    const ground = Math.max(0, terrainHeight(o.x, o.z)), alt = o.y - ground, k = 1 - alt / 260;
+    sh.visible = k > 0; if (!sh.visible) return;
+    sh.position.set(o.x + 0.9 * alt, ground + 0.6, o.z + 1.48 * alt);   // cast away from the sun (SUN in the shaders) sh.scale.set(size * (1 + alt / 200), 1, size * (1 + alt / 200)); sh.material.opacity = 0.55 * k * k;
+  };
+  // wingtip vortices: thin white trails off the player's wingtips in hard turns and at full boost
+  const tipTrails = [makeTrail(26, [1.4, 1.5, 1.6]), makeTrail(26, [1.4, 1.5, 1.6])], tipV = new THREE.Vector3();
   const bombMeshes = Array.from({ length: MAX_MISSILES }, () => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.6, 3, 8).rotateX(Math.PI / 2), new THREE.MeshPhongMaterial({ color: lin(0.08, 0.09, 0.08) })); m.visible = false; m.rotation.order = "YXZ"; scene.add(m); return m; });
   const missileTrails = Array.from({ length: MAX_MISSILES }, () => makeTrail(18, [2.6, 1.8, 0.8]));
   const missileGlows = missileTrails.map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lin(4, 2.4, 0.8), ...additive })); s.scale.setScalar(5); s.visible = false; scene.add(s); return s; });
@@ -472,12 +529,21 @@ export function createWorld(canvas) {
       }
       if (shownAircraft !== state.aircraftId) { shownAircraft = state.aircraftId; playerMeshes.forEach((m, i) => { if (i !== shownAircraft) m.visible = false; }); }
       const own = playerMeshes[state.aircraftId]; own.visible = view.chase && playing; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
+      if (playing) placeShadow(shadows[0], p, 14); else shadows[0].visible = false;
+      // vortices show while pulling hard (bank) or boosting; positions come from the posed mesh's wingtips
+      const pull = playing && view.chase && (Math.abs(p.bank) > 0.55 || p.speed > state.tune.speed * 1.25);
+      tipTrails.forEach((tr, k) => {
+        tr.line.visible = pull || tr.live; if (!pull) { tr.live = false; tr.line.visible = false; return; }
+        const span = Math.max(...AIRCRAFT[state.aircraftId].wing.map((q) => q[0])) * 1.5;
+        tipV.set(k ? -span : span, 0.1, 1.2).applyMatrix4(own.matrixWorld); if (!tr.live) { tr.live = true; tr.reset(tipV); } tr.push(tipV);
+      });
       state.enemies.forEach((e, i) => {
         const want = e.alive && !e.ground ? enemyMesh(i, e.type) : null, tr = enemyTrails[i];
         if (enemyShown[i] && enemyShown[i] !== want) enemyShown[i].visible = false;
         enemyShown[i] = want; const m = want || { visible: false, scale: { setScalar() {} } }; m.visible = tr.line.visible = Boolean(want);
         const ship = shipMeshes[i]; ship.visible = e.alive && e.ground && !e.carrier;
         if (carrierMeshes[i] || (e.alive && e.carrier)) carrierMesh(i).visible = e.alive && e.carrier;
+        shadows[i + 1].visible = false;
         if (!e.alive) { tr.live = false; return; }
         const hurt = 1 - e.hp / e.max;
         if (e.ground) {
@@ -487,7 +553,7 @@ export function createWorld(canvas) {
           if (hurt > 0.4 && emit(10 * hurt, dt)) puff(e.x + jit(3), 8, e.z + jit(3), jit(3), 9, jit(3), 4, 4, 5, 0.6, [0.05, 0.05, 0.05]);
           return;
         }
-        m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank); spin(m, dt);
+        m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank); spin(m, dt); placeShadow(shadows[i + 1], e, e.boss ? 30 : 14);
         if (hurt > 0.45 && emit(26 * hurt, dt)) puff(e.x - e.fx * 4 + jit(1.5), e.y - e.fy * 4 + jit(1.5), e.z - e.fz * 4 + jit(1.5), jit(3), 2, jit(3), 1.6, 1.6, 3.2, 0.55 * hurt, hurt > 0.75 ? [0.04, 0.035, 0.03] : [0.3, 0.3, 0.32]);
         v.set(e.x - e.fx * 2.6, e.y - e.fy * 2.6, e.z - e.fz * 2.6); if (!tr.live) { tr.live = true; tr.reset(v); } tr.push(v);
       });
