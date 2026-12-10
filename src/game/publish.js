@@ -8,7 +8,7 @@ export function snapshot(state) {
   return { phase: state.phase, score: Math.round(state.score), wave: state.wave, waveSize: state.waveSize, hostile: hostileCount(state), kills: state.kills,
     hull: Math.round(state.player.hull), hullMax: state.tune.hull, missiles: state.player.missiles, aircraftId: state.aircraftId,
     mission: state.mission, missionWaves: MISSIONS[state.mission]?.waves.length ?? 0, ships: state.enemies.reduce((n, e) => n + (e.alive && e.ground ? 1 : 0), 0),
-    boss: bossHp(state), overdrive: Math.ceil(state.player.overT), stars: state.stars };
+    boss: bossHp(state), overdrive: Math.ceil(state.player.overT), stars: state.stars, mod: state.mod || null };
 }
 
 const bossHp = (state) => { const b = state.enemies.find((e) => e.alive && e.boss); return b ? Math.max(0, Math.round((b.hp / b.max) * 100)) : -1; };

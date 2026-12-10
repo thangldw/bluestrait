@@ -40,9 +40,10 @@ export function createGameState(seed, aircraftId = 0) {
 }
 
 // mission < 0 is the endless survival run; otherwise an index into MISSIONS.
-export function startRun(state, aircraftId = state.aircraftId, mission = -1) {
+// `mod` is a Daily Sortie modifier id (daily.js) or null; it only applies to Survival.
+export function startRun(state, aircraftId = state.aircraftId, mission = -1, mod = null) {
   const tune = tuneFor(aircraftId);
-  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, mission: MISSIONS[mission] ? mission : -1, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
+  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, mission: MISSIONS[mission] ? mission : -1, mod: MISSIONS[mission] ? null : mod, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
   for (const e of state.enemies) e.alive = false;
   for (const b of state.bullets) b.alive = false;
   for (const m of state.missiles) m.alive = false;
@@ -63,7 +64,7 @@ export const starsFor = (hull, max) => (hull >= max * 0.7 ? 3 : hull >= max * 0.
 
 function dropPickup(state, e) {
   const p = state.player, slot = state.pickups.find((k) => !k.alive);
-  if (!slot || !(e.ace || e.boss || e.ground || state.kills % CFG.pickupEvery === 0)) return;
+  if (!slot || !(state.mod === "rain" || e.ace || e.boss || e.ground || state.kills % CFG.pickupEvery === 0)) return;
   const kind = p.hull < state.tune.hull * 0.6 ? "repair" : p.missiles < 2 ? "missiles" : "overdrive";
   Object.assign(slot, { alive: true, kind, x: e.x, y: e.ground ? CFG.shipY + CFG.pickupY : e.y, z: e.z, life: CFG.pickupLife });
 }
@@ -74,12 +75,18 @@ function spawnWave(state, rng, events) {
   const p = state.player, mission = MISSIONS[state.mission];
   let spec;
   if (mission) { spec = mission.waves[state.wave]; if (!spec) return; }
-  else { const n = Math.min(CFG.maxEnemies, state.wave + 2), aces = Math.min(n, Math.floor(state.wave / 2)); spec = { air: n - aces, aces }; }
+  else {
+    const mod = state.mod, n = Math.min(CFG.maxEnemies, state.wave + (mod === "swarm" ? 4 : 2)), aces = mod === "aces" ? n : Math.min(n, Math.floor(state.wave / 2));
+    const ships = mod === "flak" ? Math.min(2, CFG.maxEnemies - n) : 0;
+    spec = { air: n - aces - ships, aces, ships };
+    if (spec.air < 0) { spec.aces += spec.air; spec.air = 0; }
+  }
   const kinds = [...Array(spec.boss || 0).fill("boss"), ...Array(spec.aces || 0).fill("ace"), ...Array(spec.air || 0).fill("air"), ...Array(spec.ships || 0).fill("ship")].slice(0, CFG.maxEnemies);
   state.wave++; state.waveSize = kinds.length; state.attackers = 0;
   kinds.forEach((kindName, k) => {
     const e = state.enemies[k], kind = CFG[kindName === "air" ? "enemy" : kindName], ground = kindName === "ship";
     Object.assign(e, { alive: true, ace: kindName === "ace", boss: kindName === "boss", ground, hp: kind.hull, max: kind.hull, speed: kind.speed, turn: kind.turn || 0, mode: "flank", modeT: 0, fireT: 1 + rng() * 2, burst: 0, bank: 0 });
+    if (state.mod === "swarm" && kindName === "air") { e.hp = e.max = Math.round(kind.hull * 0.6); }
     if (ground) {
       // a patch of open sea ahead-ish of the player, well clear of the islands
       let x = 0, z = 0;
@@ -256,11 +263,11 @@ export function stepGame(state, input, dt) {
     const ox = b.x, oy = b.y, oz = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     const mx = (ox + b.x) / 2, my = (oy + b.y) / 2, mz = (oz + b.z) / 2;
     const near = (o, r2) => Math.min((o.x - mx) ** 2 + (o.y - my) ** 2 + (o.z - mz) ** 2, (o.x - b.x) ** 2 + (o.y - b.y) ** 2 + (o.z - b.z) ** 2) < r2;
-    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.boss ? 120 : e.ground ? 110 : e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage * (p.overT > 0 ? CFG.overdriveDamage : 1), false, events); break; } }
+    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.boss ? 120 : e.ground ? 110 : e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage * (p.overT > 0 ? CFG.overdriveDamage : 1) * (state.mod === "glass" ? 2 : 1), false, events); break; } }
     else if (state.phase === "playing" && near(p, 14)) {
       b.alive = false; // bearing of the shooter relative to the nose: 0 ahead, positive to the right
       p.dmgAngle = Math.atan2(-(b.vx * Math.cos(p.yaw) + b.vz * Math.sin(p.yaw)), b.vz * Math.cos(p.yaw) - b.vx * Math.sin(p.yaw));
-      damagePlayer(state, CFG.enemyDamage, events);
+      damagePlayer(state, CFG.enemyDamage * (state.mod === "glass" ? 2 : 1), events);
     }
   }
   for (const m of state.missiles) {

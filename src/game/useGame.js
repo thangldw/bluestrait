@@ -182,11 +182,13 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   useEffect(() => { worldRef.current?.setLivery(livery); }, [livery]);
   useEffect(() => { audioRef.current?.setEnabled(soundEnabled); }, [soundEnabled]);
 
-  const start = useCallback((aircraftId, mission = -1) => {
+  const start = useCallback((aircraftId, mission = -1, daily = null) => {
     audioRef.current?.unlock();
     input.current.keys.clear(); Object.assign(input.current, { fire: false, missile: false, touchFire: false, touchBoost: false, stick: null });
     pausedRef.current = false; setPausedState(false);
-    startRun(stateRef.current, aircraftId, mission);
+    // a Daily Sortie re-seeds the simulation so every player meets the same opening that day
+    if (daily) stateRef.current.seed = daily.seed;
+    startRun(stateRef.current, aircraftId, mission, daily ? daily.mod : null);
     runRef.current = newRun(stateRef.current.mission); setCallout({ text: "", at: 0 });
     setHud(snapshot(stateRef.current));
   }, []);
