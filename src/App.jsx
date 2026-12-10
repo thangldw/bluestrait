@@ -5,6 +5,7 @@ import { MISSIONS } from "./game/missions.js";
 import { GameHud } from "./ui/GameHud.jsx";
 import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
+import { StoryFilm } from "./ui/StoryFilm.jsx";
 import { LIVERIES, liveryById, liveryUnlocked } from "./game/liveries.js";
 import { cleanProfile, earnedMedals, MEDALS, rankFor, xpForScore } from "./game/progress.js";
 import { readStore, writeStore } from "./storage.js";
@@ -36,15 +37,22 @@ export function App() {
   const onPad = (command) => padRef.current?.(command);
   const [profile, setProfile] = useState(storedProfile);
   const [lastRun, setLastRun] = useState(null);
+  const [storyEnabled, setStoryEnabled] = useState(() => readStore("strait-story", "true") !== "false");
+  const [film, setFilm] = useState(null);   // { mission, then: "play" | "back" } while a story film is showing
+  // campaign missions open with their story film unless films are turned off
+  useEffect(() => { writeStore("strait-story", storyEnabled); }, [storyEnabled]);
   const [liveryId, setLiveryId] = useState(() => liveryById(readStore("strait-livery", "factory")).id);
   // a stored livery above the current rank (e.g. after clearing progress) falls back to the factory paint
   const livery = liveryUnlocked(liveryById(liveryId), rankFor(profile.xp).index) ? liveryById(liveryId) : LIVERIES[0];
   useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
   const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
+  const begin = () => { if (mission >= 0 && storyEnabled) setFilm({ mission, then: "play" }); else start(aircraftId, mission); };
+  const endFilm = () => { const f = film; setFilm(null); if (f?.then === "play") start(aircraftId, f.mission); };
   padRef.current = (command) => {
+    if (film) { if (command === "start") endFilm(); return; }
     if (command === "view") toggleView();
-    else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else start(aircraftId, mission); }
+    else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else begin(); }
   };
 
   const runStartBestRef = useRef(best);
@@ -93,16 +101,17 @@ export function App() {
       if (paused) return;
       if (key === "v") toggleView();
       if (key === "m") setSoundEnabled((value) => !value);
-      if (key === "enter" && hud.phase !== "playing") start(aircraftId, mission);
+      if (key === "enter" && hud.phase !== "playing") begin();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleView, start, aircraftId, mission, hud.phase, paused, setPaused]);
+  }, [toggleView, start, aircraftId, mission, hud.phase, paused, setPaused, storyEnabled]);   // eslint-disable-line react-hooks/exhaustive-deps -- begin() reads these
 
   return (
-    <main className={`game phase-${hud.phase} ${paused ? "is-paused" : ""} ${reducedMotion ? "reduced-motion" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
+    <main className={`game phase-${hud.phase} ${paused ? "is-paused" : ""} ${film ? "film-on" : ""} ${reducedMotion ? "reduced-motion" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
+      {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
       <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => start(aircraftId, hud.mission)} onQuit={quit} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
@@ -124,7 +133,10 @@ export function App() {
         onSoundChange={setSoundEnabled}
         reducedMotion={reducedMotion}
         onReducedMotionChange={setReducedMotion}
-        onStart={() => start(aircraftId, mission)}
+        storyEnabled={storyEnabled}
+        onStoryChange={setStoryEnabled}
+        onWatchStory={() => setFilm({ mission, then: "back" })}
+        onStart={() => begin()}
       />
     </main>
   );

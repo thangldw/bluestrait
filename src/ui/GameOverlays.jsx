@@ -61,16 +61,17 @@ function Missions({ mission, onChange, unlocked, stars }) {
   );
 }
 
-function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange }) {
+function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
   return (
     <div className="settings">
       <label><input type="checkbox" checked={soundEnabled} onChange={(e) => onSoundChange(e.target.checked)} /> Sound</label>
+      {onStoryChange && <label><input type="checkbox" checked={storyEnabled} onChange={(e) => onStoryChange(e.target.checked)} /> Story films</label>}
       <label><input type="checkbox" checked={reducedMotion} onChange={(e) => onReducedMotionChange(e.target.checked)} /> Reduced motion</label>
     </div>
   );
 }
 
-export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
+export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
@@ -100,7 +101,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
         )}
         {profile && <PilotPanel profile={profile} lastRun={ended ? lastRun : null} />}
         <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} stars={stars} />
-        <p className="brief">{brief}</p>
+        <p className="brief">{brief}{mission >= 0 && onWatchStory && <> <button type="button" className="link-btn" onClick={onWatchStory}>Watch the story ›</button></>}</p>
         <Hangar selected={aircraftId} onSelect={onAircraftChange} />
         {profile && onLiveryChange && <Liveries selected={livery} onSelect={onLiveryChange} xp={profile.xp} />}
         {touchUi ? (
@@ -122,7 +123,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
         </div>
         )}
         <div className="foot">
-          <Settings soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} />
+          <Settings soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
           <button type="button" className="go" onClick={onStart}>{won && mission !== hud.mission ? "Next mission" : over ? "Fly again" : won ? "Fly again" : "Take off"}</button>
         </div>
       </div>
