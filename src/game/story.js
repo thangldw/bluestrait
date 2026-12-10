@@ -5,7 +5,7 @@
 // Aurora Front and Neon Skyline are fiction and say so.
 //
 // Scene `view`: "map" draws the campaign's chart; "sky" and "sea" grade the live 3D theatre behind the text.
-import { MISSIONS } from "./missions.js";
+import { MISSIONS, missionsOf } from "./missions.js";
 
 export const STORY_DISCLAIMERS = {
   midway: {
@@ -244,14 +244,14 @@ export const STORY = [
     ],
   },
   {
-    mission: "hanoi-yen-vien", campaign: "hanoi", chapter: "II", name: "Yen Vien",
+    mission: "hanoi-yen-vien", campaign: "hanoi", chapter: "III", name: "Yen Vien",
     scenes: [
       { time: "December 1972", place: "Yên Viên", view: "sky", mark: null, title: "Night after night.", body: "The raids went on almost every night, against rail yards like Yên Viên, depots, power plants and airfields." },
       { time: "24 December 1972", place: "Hanoi", view: "sky", mark: null, title: "A pause for Christmas.", body: "By the pause for Christmas, eleven B-52s had been shot down. The bombers changed their tactics and came back on 26 December." },
     ],
   },
   {
-    mission: "hanoi-27-december", campaign: "hanoi", chapter: "III", name: "27 December",
+    mission: "hanoi-27-december", campaign: "hanoi", chapter: "V", name: "27 December",
     scenes: [
       { time: "27 December 1972", place: "Over north-west Vietnam", view: "sky", mark: null, title: "Phạm Tuân's night.", body: "Vietnam credits MiG-21 pilot Phạm Tuân with shooting down a B-52 that night. US records attribute their B-52 losses to missiles." },
       { time: "29 December 1972", place: "Hanoi", view: "sky", mark: null, title: "The raids end.", body: "The bombing ended on 29 December. US records list 15 B-52s lost; Vietnam's count is higher. The Paris Peace Accords were signed a month later." },
@@ -293,6 +293,90 @@ export const STORY = [
       { time: "2099", place: "New Kaigan", view: "sky", mark: null, title: "Hold until dawn.", body: "The city's shields need one more minute to come up. Hold the sky until they do." },
     ],
   },
+  {
+    mission: "pearl-nevada", campaign: "pearl", chapter: "IV", name: "Nevada's Run",
+    scenes: [
+      { time: "7 December 1941 · second wave", place: "The harbour channel", view: "sea", mark: null, title: "One battleship under way.", body: "Nevada was the only battleship to get under way. Second-wave dive bombers went after her, hoping to sink her in the channel and block the harbour. Her crew beached her at Hospital Point instead." },
+    ],
+  },
+  {
+    mission: "pearl-no-third-wave", campaign: "pearl", chapter: "V", name: "No Third Wave",
+    scenes: [
+      { time: "7 December 1941 · afternoon", place: "North of Oahu", view: "sea", mark: null, title: "The carriers turn away.", body: "By early afternoon the Japanese carriers had recovered their aircraft. Admiral Nagumo decided against a third strike and turned for home. The fuel tanks and repair yards at Pearl Harbor were left untouched." },
+    ],
+  },
+  {
+    mission: "kure-july", campaign: "kure", chapter: "IV", name: "Kure, July",
+    scenes: [
+      { time: "24 and 28 July 1945", place: "Kure", view: "sea", mark: null, title: "The carriers come back.", body: "US carrier aircraft returned to Kure in July. The battleships Haruna, Ise and Hyūga and the carrier Amagi were sunk or left resting on the harbour bottom." },
+    ],
+  },
+  {
+    mission: "kure-bungo", campaign: "kure", chapter: "V", name: "Bungo Strait",
+    scenes: [
+      { time: "24 July 1945", place: "Bungo Strait", view: "sky", mark: null, title: "The veterans go up.", body: "The 343rd met the American fighters over the Bungo Strait. It lost several of its most experienced pilots that day, and there was no one left to replace them." },
+    ],
+  },
+  {
+    mission: "boden-ardennes", campaign: "bodenplatte", chapter: "IV", name: "Over the Ardennes",
+    scenes: [
+      { time: "January 1945", place: "The Ardennes", view: "sky", mark: null, title: "Clear skies over the Bulge.", body: "Through January, whenever the weather allowed, Allied fighter-bombers attacked the German forces pulling back out of the Battle of the Bulge." },
+    ],
+  },
+  {
+    mission: "boden-jets", campaign: "bodenplatte", chapter: "V", name: "Schwalbe",
+    scenes: [
+      { time: "Early 1945", place: "Over Germany", view: "sky", mark: null, title: "The first jet fighter.", body: "The Me 262 was the first jet fighter in combat and much faster than any Allied fighter. Allied pilots learned to catch it as it slowed down to take off or land." },
+    ],
+  },
+  {
+    mission: "korea-suiho", campaign: "korea", chapter: "IV", name: "Suiho Dam",
+    scenes: [
+      { time: "23 June 1952", place: "The Yalu", view: "sky", mark: null, title: "Turning out the lights.", body: "Hundreds of US Air Force, Navy and Marine aircraft attacked the Sui-ho hydroelectric plant on the Yalu and other power stations in the North. Sabres flew cover against the MiGs." },
+    ],
+  },
+  {
+    mission: "korea-last-summer", campaign: "korea", chapter: "V", name: "Last Summer",
+    scenes: [
+      { time: "1953", place: "MiG Alley", view: "sky", mark: null, title: "The last aces.", body: "Captain Joseph McConnell became the top US ace of the war in May 1953 with 16 victories. The armistice was signed on 27 July 1953." },
+    ],
+  },
+  {
+    mission: "hanoi-20-december", campaign: "hanoi", chapter: "II", name: "20 December",
+    scenes: [
+      { time: "20 December 1972", place: "Hanoi", view: "sky", mark: null, title: "The worst night for the bombers.", body: "On the third night the B-52s flew the same routes and timing as before. Six of them were shot down, more than on any other night of the campaign." },
+    ],
+  },
+  {
+    mission: "hanoi-26-december", campaign: "hanoi", chapter: "IV", name: "26 December",
+    scenes: [
+      { time: "26 December 1972", place: "Hanoi and Haiphong", view: "sky", mark: null, title: "Fifteen minutes.", body: "After the Christmas pause, 120 B-52s struck Hanoi and Haiphong within about fifteen minutes, coming in from several directions at once." },
+    ],
+  },
+  {
+    mission: "aurora-storm", campaign: "aurora", chapter: "IV", name: "Polar Storm",
+    scenes: [
+      { time: "2081", place: "Relay Station Nord", view: "sky", mark: null, title: "Weather as a weapon.", body: "The swarm has learned to hide in storms. The relay picks it up only when it is already overhead." },
+    ],
+  },
+  {
+    mission: "aurora-crown", campaign: "aurora", chapter: "V", name: "Crown of Ice",
+    scenes: [
+      { time: "2081", place: "The pole", view: "sky", mark: null, title: "A second queen.", body: "The first queen was not the last. The second is bigger, and every drone left on the ice is around her." },
+    ],
+  },
+  {
+    mission: "neon-blackout", campaign: "neon", chapter: "IV", name: "Blackout",
+    scenes: [
+      { time: "2099", place: "New Kaigan", view: "sky", mark: null, title: "The lights go out.", body: "The swarm cut the city's power at midnight. Only the arcology still has its lights on, and the swarm is heading for them." },
+    ],
+  },
+  {
+    mission: "neon-last-light", campaign: "neon", chapter: "V", name: "Last Light",
+    scenes: [
+      { time: "2099", place: "Above the arcology", view: "sky", mark: null, title: "Everything it has left.", body: "The swarm has thrown everything it has left at the city, its queen included. Ten million people are watching the sky." },
+    ],
+  },
 ];
 
 const chapterFor = (mission) => STORY.find((c) => c.mission === MISSIONS[mission]?.id);
@@ -301,7 +385,7 @@ const chapterFor = (mission) => STORY.find((c) => c.mission === MISSIONS[mission
 export function filmFor(mission) {
   const chapter = chapterFor(mission);
   if (!chapter) return [];
-  const first = MISSIONS.findIndex((m) => m.campaign === chapter.campaign) === mission;
+  const first = missionsOf(chapter.campaign)[0]?.index === mission;
   return [...(first ? [STORY_DISCLAIMERS[chapter.campaign]] : []), ...chapter.scenes.map((s) => ({ ...s, chapter: chapter.chapter, chapterName: chapter.name }))];
 }
 export { chapterFor };

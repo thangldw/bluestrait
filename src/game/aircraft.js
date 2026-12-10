@@ -94,6 +94,9 @@ export const AIRCRAFT = [
   { id: 29, name: "Hive carrier", era: "future", role: "Heavy drone carrier", stats: { agility: 0.45, guns: 0.6, hull: 200 }, missiles: 0, color: [0.18, 0.18, 0.22],
     body: [[0, -6.5], [1.8, -5.5], [2.6, -2], [2.6, 4], [1.6, 6], [0, 6]], wing: [[2.5, -1.5], [7.5, 2.5], [7, 4], [2.6, 3.5]],
     stab: [[1.6, 5.4], [3, 6.4], [3, 6.8], [1.6, 6.2]], fin: [[1.6, 0], [3.4, 0], [3.8, 1.6], [3, 1.6]], finX: 2, cant: 0.4, nozzles: [[-1.2, 6, 0.6], [1.2, 6, 0.6]], hump: [1.2, 0.8, 4] },
+  { id: 30, name: "Me 262", era: "korea", role: "The first jet fighter in combat", stats: { agility: 0.95, guns: 1.3, hull: 44 }, missiles: 0, color: [0.46, 0.48, 0.42],
+    body: [[0, -5], [0.55, -4.7], [0.7, -2.6], [0.65, 2.6], [0.35, 4.6], [0, 4.8]], wing: [[0.65, -1], [4.8, 0.3], [4.8, 1], [0.65, 1.2]],
+    stab: [[0.35, 3.6], [1.9, 4.1], [1.9, 4.6], [0.35, 4.5]], fin: [[2.2, 0], [4.4, 0], [4.6, 1.6], [3.6, 1.6]], finX: 0, cant: 0, nozzles: [[-1.9, 1.4, 0.38], [1.9, 1.4, 0.38]], hump: [0.45, 0.45, 1.8] },
 ];
 
 // Bombers fly to a target instead of dogfighting (model.js). Ids by role, for campaign rosters.

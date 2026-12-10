@@ -110,3 +110,11 @@ test("every historical mission runs to an end under a crude autopilot without th
     assert.ok(["playing", "won", "over"].includes(s.phase), m.id);
   }
 });
+
+test("every campaign but the strait's has five missions in play order, and later missions field tougher enemies", () => {
+  for (const c of CAMPAIGNS) assert.equal(missionsOf(c.id).length, 5, c.id);
+  const [first, , , , last] = missionsOf("hanoi");
+  assert.deepEqual(missionsOf("hanoi").map((m) => m.id), ["hanoi-first-night", "hanoi-20-december", "hanoi-yen-vien", "hanoi-26-december", "hanoi-27-december"]);
+  const hp = (i) => { const s = startRun(createGameState(1), 14, i); spawn(s); return Math.max(...s.enemies.filter((e) => e.alive && !e.bomber).map((e) => e.max)); };
+  assert.ok(hp(last.index) > hp(first.index));
+});
