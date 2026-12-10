@@ -412,3 +412,9 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .logbook li.unknown b { color: var(--dim); }
 .reduced-motion .contracts li.done .contract-icon { animation: none; }
 @media (max-width: 560px) { .logbook ul { grid-template-columns: repeat(2, 1fr); } }
+
+/* campaign tabs: an emblem that pops on the chosen tab */
+.campaign { position: relative; }
+.campaign-emblem { position: absolute; top: 8px; right: 10px; font-size: 18px; opacity: 0.55; transition: transform 0.2s, opacity 0.2s; }
+.campaign[aria-selected="true"] .campaign-emblem { opacity: 1; transform: scale(1.25) rotate(-8deg); }
+.reduced-motion .campaign-emblem { transition: none; }
