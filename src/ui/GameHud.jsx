@@ -28,8 +28,8 @@ export function GameHud({ hud, toast, callout, medalToast, radio, chase, touch, 
   const cleared = hud.waveSize ? (1 - hud.hostile / hud.waveSize) * 100 : 0;
   const low = hud.hull < hud.hullMax * 0.35;
   const mission = MISSIONS[hud.mission], goal = hud.goal;
-  // jets carry missiles; the Dauntless carries bombs; other 1940s fighters only have guns
-  const arms = hud.era === "jet" || !hud.era ? "MISSILES" : hud.bombs ? "BOMBS" : null, armsMax = arms === "BOMBS" ? hud.bombs : CFG.missiles;
+  // missiles, bombs (Dauntless) or guns only (other piston aircraft and early jets)
+  const armsMax = hud.armsMax ?? CFG.missiles, arms = hud.bombs ? "BOMBS" : armsMax ? "MISSILES" : null;
   return (
     <div className="game-hud">
       <section className="chip hud-score" aria-label="Score">

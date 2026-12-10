@@ -2,16 +2,24 @@
 
 Browser air-combat game built with React, Three.js and Vite. Play: <https://thangldw.github.io/bluestrait/>
 
-Three campaigns of five missions each, chosen with the tabs on the title screen:
+Ten campaigns, chosen with the tabs on the title screen (the first three have five missions each, the rest three each):
 
 | Campaign | Where | You fly | Against |
 |---|---|---|---|
 | **Blue Strait** (fiction) | An invented island strait | F-35, J-35, Su-57, KF-21 | Jets, aces, flak ships, a flagship boss |
 | **Midway** (June 1942) | The open Pacific around Midway atoll: ring reef, Sand and Eastern Islands, Yorktown to the north-east | F4F Wildcat, SBD Dauntless | A6M Zeros, D3A Val dive bombers, four carriers |
+| **Pearl Harbor** (7 Dec 1941) | Oahu: Pearl Harbor with Ford Island and Battleship Row, Wheeler, Hickam, Haleiwa | P-40 Warhawk | Zeros, Vals, B5N Kate torpedo bombers |
+| **Kure** (19 Mar 1945) | The Seto Inland Sea: wooded islands, Kure harbour and its warships | N1K2-J Shiden-Kai | F6F Hellcats, SB2C Helldivers |
+| **Bodenplatte** (1 Jan 1945) | Belgium in winter: snowy farmland, woods, a river, the airfields at Asch and Eindhoven | P-51 Mustang | Fw 190s strafing at treetop height, Bf 109s |
+| **MiG Alley** (Korea 1950-51) | The Yalu: snowy mountains, the river and its bridges, Sinuiju, the Yellow Sea | F-86 Sabre | MiG-15s |
+| **Hanoi Sky** (Dec 1972) | The Red River delta: paddy fields, the river past Hanoi, the Yên Viên rail yard, karst hills, the gulf | MiG-21 | B-52s with F-4 Phantom escort |
+| **Aurora Front** (fiction, 2081) | A polar ice sheet split by open-water leads, a relay station | Valkyrie X-9, Kitsune | Wasp drone swarms, Hive carriers |
+| **Neon Skyline** (fiction, 2099) | New Kaigan, a sea city of neon-lit towers | Valkyrie X-9, Kitsune | Wasp drones, Hive carriers |
 | **Battle of Britain** (summer 1940) | The Channel: Kent fields and hedgerows, chalk cliffs, Chain Home masts, a fighter airfield, the Thames and London, France on the horizon | Spitfire, Hurricane | Bf 109s, Ju 87 Stukas, Do 17s, He 111s |
 
 - **Missions that follow the history**: each historical mission plays out what its film describes. *The Sighting* means shadowing the carrier force for 40 s; *Midway Under Attack* means stopping the Vals before they reach the atoll; *The Torpedo Squadrons* means staying low for 45 s with Zeros on you; *Six Minutes* and *Hiryū* mean dive-bombing carriers in the Dauntless (a yellow ring shows where a bomb would land; two hits sink a carrier, guns barely scratch one); the Battle of Britain missions defend the convoy, the radar, the airfields and then London from bomber streams with fighter escort. If more bombers reach the target than the mission allows, the mission is lost.
-- **1940s flying**: piston aircraft fly at about 70 % of jet speed, have spinning propellers, no radar lock and no missiles. Bombers hold course for their target and have rear gunners; escorts dogfight.
+- **Flying by era**: 1940s piston aircraft fly at about 70 % of modern jet speed with spinning propellers and guns only; Korean War jets at 85 %, guns only; 1972 jets at 95 % with two heat-seekers; the 2080s fighters at 112 % with four missiles. Bombers hold course for their target (torpedo bombers and strafing Fw 190s come in low) and have rear gunners; escorts dogfight.
+- **Fiction is labelled**: Aurora Front and Neon Skyline open with "This story is fiction." Where records disagree (Korean War kill claims, B-52 losses over Hanoi), the films give both sides' figures.
 - **Campaign progress**: winning a mission unlocks the next one in that campaign. Each win is rated 1–3 stars by how much hull you have left, and only your best rating per mission is kept.
 - **Story films**: before each historical mission there is a short interactive film of what really happened that day, with timestamps, a chart of the Pacific or the Channel, serif captions and film grain over a sepia view of that theatre. Press Space or tap to go on, ← to go back, Esc to skip. The last scene leads straight into the mission. You can turn the films off on the title screen, and **Watch the story** under a mission's brief replays its film. The history is real; the flying is simplified.
 - **Daily Sortie**: one Survival run a day with a twist that changes daily and is the same for every player: Aces High, Glass Cannon, Crystal Rain, Flak Alley or Swarm. The title shows today's twist, your best score today and your day streak 🔥 (days in a row with at least one Daily Sortie).
@@ -67,6 +75,11 @@ The dates, times and figures in the story films come from:
 - Naval History and Heritage Command, [H-Gram 006: Battle of Midway](https://history.navy.mil/about-us/leadership/director/directors-corner/h-grams/h-gram-006.html): the 152 aircraft en route, 6 of 41 torpedo planes surviving, the 33 + 17 dive bombers, the carriers scuttled overnight, the sinking of Yorktown and Hammann, and the losses on each side.
 - Britannica, [Battle of Midway timeline for 4 June 1942](https://www.britannica.com/study/?p=2712): the 07:00, 09:20, 10:20, 12:00 and 17:00 times.
 - RAF Benevolent Fund, [Battle of Britain timeline](https://www.rafbf.org/battle-britain/about-battle-britain/battle-timeline): the Channel convoy phase from 10 July, the radar attacks of 12 August, Adlertag, 15 August (more than 2,000 Luftwaffe sorties; 75 German and 34 British aircraft lost), 18 August (68 and 69), 7 September, 15 September (56 German aircraft shot down), Sea Lion postponed on 17 September and the last daylight raid on 31 October.
+- US Air Force, [Japanese surprise attack on Hawaii](https://www.af.mil/News/Article-Display/Article/128806/japanese-surprise-attack-on-hawaii) and US Army, [Two planes, eight guns, and lots of Zeros](https://www.army.mil/article/14151/two-planes-eight-guns-and-lots-of-zeros): 07:55, the 188 aircraft (155 on the ground), Japan's 29 of 350 lost, Welch and Taylor at Haleiwa, 25 sorties and ten credited victories.
+- Wikipedia, [Attack on Kure (March 1945)](https://en.wikipedia.org/wiki/Attack_on_Kure_(March_1945)): Task Force 58's 15 carriers, the 06:18 launch, the 343rd's 40 fighters against 20 Hellcats, Franklin hit at 07:08, the ships at Kure, the losses on each side.
+- History of War, [Operation Bodenplatte, 1 January 1945](https://www.historyofwar.org/articles/operation_bodenplatte.html): the airfields attacked, Asch (35 claims, one P-47 lost), 213 German pilots killed, missing or captured.
+- Smithsonian National Air and Space Museum, [F-86s and MiGs over Korea](https://www.airandspace.si.edu/stories/editorial/f-86s-and-migs-over-korea): the MiG-15's arrival, the Sabres at Kimpo on 15 December 1950, Hinton's claim near Sinuiju on 17 December, and the disputed victory totals.
+- National Museum of the US Air Force, [B-52s and Linebacker II](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/195837/b-52s-and-linebacker-ii/): 18-29 December 1972, 11 B-52s lost before the Christmas pause and 15 in all, fighters reporting bomber altitude to the missile sites; the Vietnamese account of Phạm Tuân's B-52 on 27 December follows [Quân đội nhân dân](https://en.qdnd.vn/military/war-files/story-of-b-52-hunters-part-5-vietnamese-air-force-makes-glorious-victory-547865).
 - Imperial War Museums, [9 important dates in the Battle of Britain](https://www.iwm.org.uk/history/9-important-dates-in-the-battle-of-britain): 1,485 German sorties against 727 on 13 August, all ten hangars at Kenley destroyed and the Stuka withdrawn after 18 August, the London docks bombed on 7 September, and up to 17 squadrons in the air on 15 September.
 
 ## License

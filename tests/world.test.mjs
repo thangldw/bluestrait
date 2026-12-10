@@ -23,8 +23,8 @@ test("each aircraft builds a complete named airframe; modern hostiles are repain
     assert.equal(own.name, `aircraft-${aircraft.id}`);
     assert.equal(own.type, "Group");
     assert.ok(own.children.length >= 6 + aircraft.nozzles.length);
-    if (aircraft.era) { assert.equal(own.children[0].material.color.getHex(), foe.children[0].material.color.getHex()); assert.equal(own.userData.props.length, aircraft.props.length); assert.ok(aircraft.props.length > 0); }
-    else assert.notEqual(own.children[0].material.color.getHex(), foe.children[0].material.color.getHex());
+    if (aircraft.era === "ww2") { assert.equal(own.children[0].material.color.getHex(), foe.children[0].material.color.getHex()); assert.equal(own.userData.props.length, aircraft.props.length); assert.ok(aircraft.props.length > 0); }
+    else if (!aircraft.era) assert.notEqual(own.children[0].material.color.getHex(), foe.children[0].material.color.getHex());
   }
 });
 

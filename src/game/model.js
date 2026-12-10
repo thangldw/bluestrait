@@ -11,10 +11,12 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // 1940s aircraft fly slower; they carry bombs (if any) instead of missiles and have no radar lock.
 function tuneFor(aircraftId) {
-  const a = AIRCRAFT[aircraftId], s = a.stats, k = a.era ? CFG.eraSpeed : 1;
+  // eras: modern jets 1; "future" faster; "korea"/"ww2" have no missiles; "ww2" may carry bombs instead
+  const a = AIRCRAFT[aircraftId], s = a.stats, k = CFG.eraSpeeds[a.era] ?? 1, bombs = a.bombs || 0;
+  const missiles = bombs || (a.missiles ?? (a.era === "ww2" || a.era === "korea" ? 0 : CFG.missiles));
   return { speed: (CFG.baseSpeed + CFG.speedPerAgility * s.agility) * k, boost: (CFG.baseBoost + CFG.boostPerAgility * s.agility) * k,
     yawRate: CFG.yawRate * s.agility, pitchRate: CFG.pitchRate * s.agility, hull: s.hull, gunRate: CFG.gunRate * s.guns,
-    era: a.era || "jet", bombs: a.era ? a.bombs || 0 : 0, missiles: a.era ? a.bombs || 0 : CFG.missiles };
+    era: a.era || "jet", bombs, missiles, radar: missiles > 0 && !bombs };
 }
 function makeRng(state) {
   return () => { state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0; return state.seed / 4294967296; };
@@ -74,7 +76,7 @@ function dropPickup(state, e) {
 
 // Decor carriers are there to be found, not sunk, so they never count.
 export const hostileCount = (state) => state.enemies.reduce((n, e) => n + (e.alive && !e.decor ? 1 : 0), 0);
-const eraK = (state) => (state.campaign === "strait" ? 1 : CFG.eraSpeed);
+const eraK = (state) => CAMPAIGNS.find((c) => c.id === state.campaign)?.speed ?? 1;
 
 // Where a bomber stream starts: about 1150 out from its target, from the enemy's side (negative z), inside the arena.
 function bomberStart(t, rng, k) {
@@ -106,7 +108,7 @@ function spawnWave(state, rng, events) {
   free.forEach((slot, n) => {
     const kindName = kinds[n], e = state.enemies[slot], ground = kindName === "ship" || kindName === "carrier";
     const kind = kindName === "air" ? CFG.enemy : kindName === "bomber" ? { ...CFG.bomber, hull: AIRCRAFT[bomberType].stats.hull } : CFG[kindName];
-    const type = kindName === "bomber" ? bomberType : camp.fighter ?? slot % 4;
+    const fighter = mission?.fighter ?? camp.fighter, type = kindName === "bomber" ? bomberType : kindName === "boss" && camp.boss != null ? camp.boss : fighter ?? slot % 4;
     Object.assign(e, { alive: true, type, ace: kindName === "ace", boss: kindName === "boss", ground, carrier: kindName === "carrier", decor: kindName === "carrier" && Boolean(spec.decor), bomber: kindName === "bomber",
       hp: kind.hull, max: kind.hull, speed: kind.speed * (ground ? 1 : k), turn: kind.turn || 0, mode: "flank", modeT: 0, fireT: 1 + rng() * 2, burst: 0, bank: 0 });
     if (state.mod === "swarm" && kindName === "air") { e.hp = e.max = Math.round(kind.hull * 0.6); }
@@ -126,7 +128,7 @@ function spawnWave(state, rng, events) {
     }
     if (kindName === "bomber" && target) {
       const at = bomberStart(target, rng, nBomb++), dx = target.x - at.x, dz = target.z - at.z, l = Math.hypot(dx, dz) || 1;
-      Object.assign(e, { x: at.x, y: 250 + (nBomb % 3) * 14, z: at.z, fx: dx / l, fy: 0, fz: dz / l });
+      Object.assign(e, { x: at.x, y: (mission.bomberAlt ?? 250) + (nBomb % 3) * 14, z: at.z, fx: dx / l, fy: 0, fz: dz / l });
       return;
     }
     const a = rng() * 6.283, r = (kindName === "boss" ? 900 : 620) + rng() * 160;
@@ -224,7 +226,7 @@ function stepBomber(state, e, dt, rng, playing, events) {
   const p = state.player, t = MISSIONS[state.mission]?.goal?.target;
   if (!t) { e.x += e.fx * e.speed * dt; e.z += e.fz * e.speed * dt; return; }
   const hx = t.x - e.x, hz = t.z - e.z, hd = Math.hypot(hx, hz) || 1, dive = AIRCRAFT[e.type].role === "Dive bomber";
-  const alt = dive && hd < 380 ? CFG.minAltitude + 25 : 250;
+  const alt = dive && hd < 380 ? CFG.minAltitude + 25 : MISSIONS[state.mission].bomberAlt ?? 250;
   let dx = hx / hd, dy = clamp((alt - e.y) / 140, -0.6, 0.4), dz = hz / hd; const l = Math.hypot(dx, dy, dz) || 1;
   e.bank += (steerToward(e, dx / l, dy / l, dz / l, e.turn * (hd < 200 ? 2 : 1), dt) * 0.8 - e.bank) * Math.min(1, dt * 3);
   e.x += e.fx * e.speed * dt; e.y = clamp(e.y + e.fy * e.speed * dt, CFG.minAltitude, CFG.maxAltitude); e.z += e.fz * e.speed * dt;
@@ -283,7 +285,7 @@ export function stepGame(state, input, dt) {
   if (playing) {
     if (p.hurtT > CFG.repairDelay) p.hull = Math.min(tune.hull, p.hull + CFG.repairRate * dt);
     if (p.missiles < tune.missiles) { p.reloadT += dt; if (p.reloadT >= (tune.bombs ? CFG.bombReload : CFG.missileReload)) { p.reloadT = 0; p.missiles++; } }
-    const best = pickTarget(state, target), radar = tune.era === "jet";
+    const best = pickTarget(state, target), radar = tune.radar;
     if (best !== p.lock) { p.lock = best; p.lockT = 0; }
     else if (best >= 0 && radar) {
       const was = p.lockT; p.lockT = Math.min(CFG.lockTime, p.lockT + dt); p.tickT -= dt;

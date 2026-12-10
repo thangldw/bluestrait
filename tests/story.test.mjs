@@ -4,6 +4,10 @@ import test from "node:test";
 import { MISSIONS } from "../src/game/missions.js";
 import { filmFor, STORY, STORY_DISCLAIMERS } from "../src/game/story.js";
 
+test("every campaign but the strait has a disclaimer saying whether it is true or fiction", () => {
+  for (const id of new Set(MISSIONS.map((m) => m.campaign))) if (id !== "strait") assert.match(STORY_DISCLAIMERS[id].title, /true|fiction/, id);
+});
+
 test("every historical mission has exactly one story chapter with complete scenes; the fictional strait has none", () => {
   for (const [i, m] of MISSIONS.entries()) {
     const n = STORY.filter((c) => c.mission === m.id).length;
@@ -12,7 +16,7 @@ test("every historical mission has exactly one story chapter with complete scene
     if (m.campaign === "strait") assert.deepEqual(filmFor(i), []);
   }
   for (const chapter of STORY) {
-    assert.ok(chapter.scenes.length >= 2, chapter.name);
+    assert.ok(chapter.scenes.length >= (/fiction/.test(STORY_DISCLAIMERS[chapter.campaign].title) ? 1 : 2), chapter.name);
     for (const s of chapter.scenes) {
       for (const key of ["time", "place", "title", "body"]) assert.ok(typeof s[key] === "string" && s[key].length > 0, `${chapter.name}: ${key}`);
       assert.ok(["map", "sky", "sea"].includes(s.view));

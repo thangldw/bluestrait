@@ -352,7 +352,7 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 @media (prefers-reduced-motion: reduce) { .daily-icon { animation: none; } }
 
 /* campaigns: tabs above the mission list, each with its own accent */
-.campaigns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.campaigns { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; margin-top: 14px; }
 .campaign { display: grid; gap: 2px; padding: 10px 12px; text-align: left; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
 .campaign small { font: 600 11px var(--display); letter-spacing: 0.16em; color: var(--dim); }
 .campaign b { font: 700 19px/1.05 var(--display); }
@@ -363,7 +363,9 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .campaign:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .hangar.n2 { grid-template-columns: repeat(2, 1fr); }
 .jet:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
-@media (max-width: 560px) { .campaign b { font-size: 15px; } .campaign { padding: 8px; } }
+.campaign-aurora[aria-selected="true"], .campaign-neon[aria-selected="true"] { border-color: #ff5fd2; background: linear-gradient(160deg, rgba(255, 95, 210, 0.2), rgba(56, 225, 255, 0.12)); box-shadow: 0 0 0 1px #ff5fd2; }
+.campaign-hanoi[aria-selected="true"], .campaign-kure[aria-selected="true"] { border-color: #ff7a6b; background: linear-gradient(160deg, rgba(255, 122, 107, 0.2), rgba(255, 209, 102, 0.08)); box-shadow: 0 0 0 1px #ff7a6b; }
+@media (max-width: 560px) { .campaigns { grid-template-columns: repeat(2, 1fr); } .campaign b { font-size: 15px; } .campaign { padding: 8px; } }
 .reduced-motion .campaign, .reduced-motion .campaign:hover { transition: none; transform: none; }
 
 /* mission objective in the wave chip */

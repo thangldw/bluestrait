@@ -14,7 +14,7 @@ const spawn = (s) => { s.pause = 0.001; return stepGame(s, idle, DT).events; };
 test("campaigns list their missions in order, old strait indexes stay put, and every wave fits the pool", () => {
   assert.deepEqual(MISSIONS.slice(0, 5).map((m) => m.campaign), Array(5).fill("strait"));
   for (const c of CAMPAIGNS) {
-    const ms = missionsOf(c.id); assert.ok(ms.length >= 5, c.id);
+    const ms = missionsOf(c.id); assert.ok(ms.length >= 3, c.id);
     for (const m of ms) { assert.equal(campaignOf(m.index).id, c.id); if (m.aircraft != null) assert.ok(c.aircraft.includes(m.aircraft)); }
   }
   for (const m of MISSIONS) for (const w of m.waves) assert.ok(waveUnits(w) > 0 && waveUnits(w) <= CFG.maxEnemies, m.id);
