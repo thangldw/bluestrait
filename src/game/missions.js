@@ -6,6 +6,7 @@
 // `goal` changes how a mission is won or lost:
 //   default            win when the last wave is cleared
 //   target             bombers fly at { x, z, name }; more than `allowed` getting through loses the mission
+// `bomberAlt` sets the bombers' cruise height (low for torpedo and strafing runs). Campaign `speed` scales enemy speed.
 //   timer              win after `seconds` spent meeting the condition (`near` the carrier force, or `below` an altitude)
 // `fleet` places ships and carriers in a group at { x, z } heading `heading` (radians) instead of scattering them.
 // `decor` carriers are there to be found, not sunk: they cannot be destroyed and do not count as hostiles.
@@ -13,10 +14,24 @@
 export const CAMPAIGNS = [
   { id: "strait", name: "Blue Strait", year: "Fiction", theatre: "strait", aircraft: [0, 1, 2, 3], fighter: null, bomber: null,
     blurb: "An invented strait and modern jets. No film; just flying." },
-  { id: "midway", name: "Midway", year: "1942", theatre: "pacific", aircraft: [4, 5], fighter: 6, bomber: 7,
+  { id: "midway", name: "Midway", year: "1942", theatre: "pacific", aircraft: [4, 5], fighter: 6, bomber: 7, speed: 0.72,
     blurb: "June 1942. Wildcats and Dauntlesses against Zeros, Vals and four carriers." },
-  { id: "britain", name: "Battle of Britain", year: "1940", theatre: "channel", aircraft: [8, 9], fighter: 10, bomber: 13,
+  { id: "britain", name: "Battle of Britain", year: "1940", theatre: "channel", aircraft: [8, 9], fighter: 10, bomber: 13, speed: 0.72,
     blurb: "Summer 1940. Spitfires and Hurricanes against the Luftwaffe over the Channel and London." },
+  { id: "pearl", name: "Pearl Harbor", year: "1941", theatre: "oahu", aircraft: [22], fighter: 6, bomber: 7, speed: 0.72,
+    blurb: "7 December 1941, Oahu. A handful of P-40s get off the ground against the Japanese carrier strike." },
+  { id: "kure", name: "Kure", year: "1945", theatre: "seto", aircraft: [19], fighter: 20, bomber: 21, speed: 0.72,
+    blurb: "19 March 1945, Japan's Inland Sea. Shiden-Kai of the 343rd Air Group meet the US carrier strike on Kure." },
+  { id: "bodenplatte", name: "Bodenplatte", year: "1945", theatre: "lowlands", aircraft: [24], fighter: 25, bomber: 25, speed: 0.72,
+    blurb: "New Year's Day 1945, Belgium. The Luftwaffe's last great raid comes in low over the snow at the Allied airfields." },
+  { id: "korea", name: "MiG Alley", year: "1950", theatre: "yalu", aircraft: [17], fighter: 18, bomber: 18, speed: 0.85,
+    blurb: "Korea, 1950-51. The first battles between swept-wing jets, along the Yalu River." },
+  { id: "hanoi", name: "Hanoi Sky", year: "1972", theatre: "delta", aircraft: [14], fighter: 15, bomber: 16, speed: 0.95,
+    blurb: "December 1972, the Red River delta. MiG-21s of the Vietnam People's Air Force go up against the B-52 raids on Hanoi." },
+  { id: "aurora", name: "Aurora Front", year: "2081", theatre: "arctic", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
+    blurb: "Fiction. A rogue drone swarm has woken on the polar ice. Two prototype fighters go north to stop it." },
+  { id: "neon", name: "Neon Skyline", year: "2099", theatre: "megacity", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
+    blurb: "Fiction. The swarm has reached the sea city of New Kaigan. Fight between the towers." },
 ];
 
 const MIDWAY = { x: 0, z: 150 };
@@ -73,6 +88,97 @@ export const MISSIONS = [
     brief: "15 September: two great waves in one day. Break up every formation before it reaches London.",
     goal: { type: "target", target: { x: -700, z: 1000, name: "LONDON" }, allowed: 3 },
     waves: [{ bombers: 6, air: 3 }, { bombers: 5, aces: 2, air: 2 }, { bombers: 7, air: 3 }] },
+
+  // --- Pearl Harbor, 7 December 1941 (Oahu theatre: Pearl Harbor at 0,650; Wheeler at -100,100; Hickam at 300,900)
+  { id: "pearl-row", campaign: "pearl", name: "Battleship Row", aircraft: 22,
+    brief: "07:55. Torpedo bombers are coming in low across the harbour at the battleships. Get among them before they drop.",
+    bomber: 23, bomberAlt: 95, goal: { type: "target", target: { x: 60, z: 650, name: "BATTLESHIP ROW" }, allowed: 3 },
+    waves: [{ bombers: 5, air: 2 }, { bombers: 5, air: 3 }] },
+  { id: "pearl-haleiwa", campaign: "pearl", name: "Haleiwa", aircraft: 22,
+    brief: "Two P-40s got off a small field on the north shore. Zeros and Vals are strafing Wheeler and Ewa. Take them on.",
+    waves: [{ air: 3 }, { air: 2, aces: 1 }, { air: 4 }] },
+  { id: "pearl-second-wave", campaign: "pearl", name: "Second Wave", aircraft: 22,
+    brief: "The second wave is diving on Hickam and the ships. Stop the Vals before they reach Hickam Field.",
+    goal: { type: "target", target: { x: 300, z: 900, name: "HICKAM" }, allowed: 3 },
+    waves: [{ bombers: 5, air: 2 }, { bombers: 5, aces: 1, air: 2 }] },
+
+  // --- Kure, 19 March 1945 (Seto theatre: Kure harbour at 200,700; Matsuyama at -600,-200)
+  { id: "kure-matsuyama", campaign: "kure", name: "Over Matsuyama", aircraft: 19,
+    brief: "06:50. US Hellcats are sweeping the airfields. The 343rd is already up and waiting above them.",
+    waves: [{ air: 3 }, { air: 4 }, { air: 3, aces: 1 }] },
+  { id: "kure-harbour", campaign: "kure", name: "Kure Harbour", aircraft: 19,
+    brief: "Helldivers are diving on the warships at Kure. Break them up before they reach the harbour.",
+    goal: { type: "target", target: { x: 200, z: 700, name: "KURE" }, allowed: 3 },
+    waves: [{ bombers: 5, air: 2 }, { bombers: 6, air: 3 }] },
+  { id: "kure-last", campaign: "kure", name: "Hold the Sky", aircraft: 19,
+    brief: "Stay over Kure for 60 seconds while the strike keeps coming. Their best pilots are in this wave.",
+    fleet: { x: 200, z: 700, heading: 0 }, goal: { type: "timer", seconds: 60, near: 700, label: "HOLDING" },
+    waves: [{ air: 3, aces: 1 }, { air: 2, aces: 2 }] },
+
+  // --- Bodenplatte, 1 January 1945 (Lowlands theatre: Asch airfield at 100,600; Eindhoven at -700,900)
+  { id: "boden-asch", campaign: "bodenplatte", name: "Asch", aircraft: 24,
+    brief: "09:20. Mustangs are on the runway at Asch when Fw 190s come in at treetop height. Get up and stop the strafing runs.",
+    bomberAlt: 90, goal: { type: "target", target: { x: 100, z: 600, name: "ASCH" }, allowed: 3 },
+    waves: [{ bombers: 5, air: 1 }, { bombers: 5, air: 2 }] },
+  { id: "boden-eindhoven", campaign: "bodenplatte", name: "Eindhoven", aircraft: 24,
+    brief: "Another wave is heading north-west for Eindhoven. Bf 109s are flying cover.",
+    fighter: 10, bomberAlt: 90, goal: { type: "target", target: { x: -700, z: 900, name: "EINDHOVEN" }, allowed: 3 },
+    waves: [{ bombers: 5, air: 2 }, { bombers: 6, air: 3 }] },
+  { id: "boden-home", campaign: "bodenplatte", name: "Hangover Raid", aircraft: 24,
+    brief: "The raiders are turning for home with their best pilots covering them. Clear the sky.",
+    waves: [{ air: 4 }, { air: 3, aces: 2 }] },
+
+  // --- MiG Alley, Korea 1950-51 (Yalu theatre: the river along z = -600; Sinuiju at -900,-400)
+  { id: "korea-first", campaign: "korea", name: "First Jet Fight", aircraft: 17,
+    brief: "17 December 1950. The new Sabres fly slow over Sinuiju to lure the MiGs up. Here they come.",
+    waves: [{ air: 2 }, { air: 3 }, { air: 3 }] },
+  { id: "korea-black-thursday", campaign: "korea", name: "Black Thursday", aircraft: 17,
+    brief: "23 October 1951. Dozens of MiGs are going for a B-29 formation. Get between them and the bombers.",
+    bomberAlt: 300, goal: { type: "target", target: { x: 300, z: 500, name: "B-29s" }, allowed: 3 },
+    waves: [{ bombers: 6, air: 2 }, { bombers: 6, air: 3 }] },
+  { id: "korea-honchos", campaign: "korea", name: "Honchos", aircraft: 17,
+    brief: "The MiG pilots with the most experience fly high and hit hard. Stay over the river for a minute.",
+    fleet: { x: -300, z: -500, heading: 0 }, goal: { type: "timer", seconds: 60, near: 700, label: "PATROL" },
+    waves: [{ air: 2, aces: 2 }, { air: 2, aces: 3 }] },
+
+  // --- Hanoi, December 1972 (Delta theatre: Hanoi at 0,700; Yen Vien rail yard at -300,450)
+  { id: "hanoi-first-night", campaign: "hanoi", name: "18 December", aircraft: 14,
+    brief: "The first B-52 waves are inbound for Hanoi with Phantom escorts. Stop the bombers.",
+    goal: { type: "target", target: { x: 0, z: 700, name: "HANOI" }, allowed: 3 },
+    waves: [{ bombers: 3, air: 2 }, { bombers: 4, air: 2 }] },
+  { id: "hanoi-yen-vien", campaign: "hanoi", name: "Yen Vien", aircraft: 14,
+    brief: "The rail yard at Yen Vien north of the city is the target tonight. Phantoms are flying cover.",
+    goal: { type: "target", target: { x: -300, z: 450, name: "YEN VIEN" }, allowed: 2 },
+    waves: [{ bombers: 4, air: 2 }, { bombers: 4, air: 3 }] },
+  { id: "hanoi-27-december", campaign: "hanoi", name: "27 December", aircraft: 14,
+    brief: "Phạm Tuân's night. The biggest escort yet: fight through the Phantoms and reach the B-52s.",
+    goal: { type: "target", target: { x: 0, z: 700, name: "HANOI" }, allowed: 2 },
+    waves: [{ bombers: 4, aces: 1, air: 2 }, { bombers: 4, aces: 1, air: 2 }] },
+
+  // --- Aurora Front, 2081 (fiction; arctic theatre: relay station at 0,700)
+  { id: "aurora-whiteout", campaign: "aurora", name: "Whiteout", aircraft: 26,
+    brief: "Drone swarms over the ice. They are small and quick, and there are a lot of them.",
+    waves: [{ air: 5 }, { air: 6 }, { air: 5, aces: 2 }] },
+  { id: "aurora-relay", campaign: "aurora", name: "Relay Station", aircraft: 27,
+    brief: "Hive carriers are going for the last relay station on the ice. Without it the north goes dark.",
+    goal: { type: "target", target: { x: 0, z: 700, name: "RELAY" }, allowed: 2 },
+    waves: [{ bombers: 3, air: 4 }, { bombers: 4, air: 4 }] },
+  { id: "aurora-hive", campaign: "aurora", name: "The Hive", aircraft: 26,
+    brief: "The swarm's queen has come out to fight. Clear its guard, then bring it down.",
+    waves: [{ air: 4, aces: 2 }, { air: 3, aces: 2, boss: 1 }] },
+
+  // --- Neon Skyline, 2099 (fiction; megacity theatre: the arcology at 0,700)
+  { id: "neon-rush-hour", campaign: "neon", name: "Rush Hour", aircraft: 27,
+    brief: "Drones are loose between the towers. Clear the sky above New Kaigan.",
+    waves: [{ air: 5 }, { air: 4, aces: 2 }, { air: 6 }] },
+  { id: "neon-arcology", campaign: "neon", name: "Arcology", aircraft: 26,
+    brief: "Hive carriers are heading for the central arcology, ten million people. Stop every one you can.",
+    goal: { type: "target", target: { x: 0, z: 700, name: "ARCOLOGY" }, allowed: 2 },
+    waves: [{ bombers: 4, air: 4 }, { bombers: 4, aces: 2, air: 2 }] },
+  { id: "neon-crown", campaign: "neon", name: "Neon Crown", aircraft: 26,
+    brief: "Hold the sky over the city for 60 seconds while the swarm throws everything at you.",
+    fleet: { x: 0, z: 700, heading: 0 }, goal: { type: "timer", seconds: 60, near: 650, label: "HOLDING" },
+    waves: [{ air: 5, aces: 1 }, { air: 4, aces: 2, boss: 1 }] },
 ];
 
 export const waveUnits = (w) => (w.air || 0) + (w.aces || 0) + (w.ships || 0) + (w.boss || 0) + (w.carriers || 0) + (w.bombers || 0);

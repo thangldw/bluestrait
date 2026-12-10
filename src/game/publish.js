@@ -9,7 +9,7 @@ export function snapshot(state) {
     hull: Math.round(state.player.hull), hullMax: state.tune.hull, missiles: state.player.missiles, aircraftId: state.aircraftId,
     mission: state.mission, missionWaves: MISSIONS[state.mission]?.waves.length ?? 0, ships: state.enemies.reduce((n, e) => n + (e.alive && e.ground ? 1 : 0), 0),
     boss: bossHp(state), overdrive: Math.ceil(state.player.overT), stars: state.stars, mod: state.mod || null,
-    campaign: state.campaign, era: state.tune.era, bombs: state.tune.bombs, reason: state.reason, goal: goalOf(state) };
+    campaign: state.campaign, era: state.tune.era, bombs: state.tune.bombs, armsMax: state.tune.missiles, reason: state.reason, goal: goalOf(state) };
 }
 
 // Mission objective for the HUD: time held for timer goals, bombers through for target goals.

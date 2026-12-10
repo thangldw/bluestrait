@@ -111,14 +111,32 @@ const NOISE = `
 const QUAD_VS = "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}";
 // terrain grid: about 14 world units between samples (27 before the historical theatres); the shaders add finer detail
 const MAP_HALF = 4600, MAP_RES = 640;
-const THEATRE_ID = { strait: 0, pacific: 1, channel: 2 };
+// Land and sea colours per theatre (linear RGB). field: patchwork cell size (0 = none); woods: patchy woods instead of
+// woods by height; snow: snow on flat ground (0-1); snowLine: height where peaks turn white.
+const C = (r, g, b) => new THREE.Vector3(r, g, b);
+const BASE_STYLE = { sand: C(0.5, 0.45, 0.33), grass: C(0.13, 0.24, 0.1), forest: C(0.045, 0.12, 0.065), rock: C(0.3, 0.29, 0.27), hedge: C(0.06, 0.12, 0.05),
+  field: 0, woods: 0, snow: 0, snowLine: 999, shallow: C(0.04, 0.27, 0.3), deep: C(0.008, 0.05, 0.115) };
+const THEATRE_STYLE = {
+  strait: {},
+  pacific: { sand: C(0.82, 0.77, 0.62), grass: C(0.38, 0.44, 0.2), forest: C(0.3, 0.38, 0.16), rock: C(0.6, 0.58, 0.5), shallow: C(0.05, 0.42, 0.42) },
+  channel: { sand: C(0.45, 0.42, 0.22), grass: C(0.2, 0.3, 0.11), forest: C(0.045, 0.1, 0.045), rock: C(0.86, 0.86, 0.8), field: 34, woods: 1, shallow: C(0.09, 0.22, 0.2), deep: C(0.02, 0.07, 0.09) },
+  oahu: { sand: C(0.78, 0.7, 0.52), grass: C(0.22, 0.36, 0.1), forest: C(0.05, 0.16, 0.05), rock: C(0.32, 0.24, 0.2), shallow: C(0.04, 0.36, 0.4) },
+  seto: { sand: C(0.55, 0.5, 0.4), grass: C(0.16, 0.26, 0.1), forest: C(0.04, 0.1, 0.05), rock: C(0.35, 0.33, 0.3), shallow: C(0.05, 0.24, 0.26) },
+  lowlands: { sand: C(0.4, 0.38, 0.32), grass: C(0.3, 0.32, 0.2), forest: C(0.05, 0.08, 0.06), rock: C(0.4, 0.4, 0.4), field: 40, woods: 1, snow: 0.75, hedge: C(0.1, 0.11, 0.1), shallow: C(0.05, 0.12, 0.12), deep: C(0.02, 0.05, 0.06) },
+  yalu: { sand: C(0.45, 0.4, 0.3), grass: C(0.3, 0.27, 0.16), forest: C(0.1, 0.13, 0.08), rock: C(0.34, 0.32, 0.3), snowLine: 42, shallow: C(0.06, 0.18, 0.2) },
+  delta: { sand: C(0.38, 0.33, 0.22), grass: C(0.2, 0.36, 0.1), forest: C(0.06, 0.16, 0.06), rock: C(0.42, 0.42, 0.38), field: 22, hedge: C(0.3, 0.27, 0.18), shallow: C(0.18, 0.2, 0.12), deep: C(0.04, 0.08, 0.08) },
+  arctic: { sand: C(0.7, 0.76, 0.84), grass: C(0.78, 0.84, 0.92), forest: C(0.62, 0.72, 0.85), rock: C(0.45, 0.6, 0.75), snow: 1, shallow: C(0.02, 0.06, 0.1), deep: C(0.005, 0.02, 0.05) },
+  megacity: { sand: C(0.08, 0.08, 0.1), grass: C(0.1, 0.1, 0.13), forest: C(0.12, 0.1, 0.16), rock: C(0.1, 0.1, 0.12), field: 30, hedge: C(0.3, 1.6, 2.2), shallow: C(0.02, 0.15, 0.22), deep: C(0.01, 0.03, 0.08) },
+};
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the final pass does its own tone map and gamma
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(74, 1, 0.6, 16000);
   camera.rotation.order = "YXZ";
-  const U = { uTime: { value: 0 }, uDepth: { value: null }, uTheatre: { value: 0 } };
+  const U = { uTime: { value: 0 }, uDepth: { value: null } };
+  for (const [k, v] of Object.entries(BASE_STYLE)) U[`u${k[0].toUpperCase()}${k.slice(1)}`] = { value: v instanceof THREE.Vector3 ? v.clone() : v };
+  const applyStyle = (id) => { for (const [k, v] of Object.entries({ ...BASE_STYLE, ...THEATRE_STYLE[id] })) { const u = U[`u${k[0].toUpperCase()}${k.slice(1)}`]; if (v instanceof THREE.Vector3) u.value.copy(v); else u.value = v; } };
   let smokeMat = null;
   scene.add(new THREE.HemisphereLight(lin(0.6, 0.76, 1), lin(0.1, 0.22, 0.32), 1.0));
   { const sun = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); sun.position.set(-45, 50, -74); scene.add(sun); }
@@ -143,7 +161,7 @@ export function createWorld(canvas) {
   let builtTheatre = null;
   const landmarks = {};   // theatre id -> group of buildings, masts and friendly ships
   function buildTheatre(id) {
-    builtTheatre = id; U.uTheatre.value = THEATRE_ID[id] ?? 0;
+    builtTheatre = id; applyStyle(id);
     if (!landmarks[id]) buildLandmarks(id);
     for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) heights[j * MAP_RES + i] = terrainHeight((i / (MAP_RES - 1) * 2 - 1) * MAP_HALF, (j / (MAP_RES - 1) * 2 - 1) * MAP_HALF);
     depthTex.needsUpdate = true;
@@ -153,39 +171,33 @@ export function createWorld(canvas) {
   }
   const land = new THREE.Mesh(landGeo, new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-    fragmentShader: NOISE + `uniform float uTheatre; varying vec3 vW,vN;
+    fragmentShader: NOISE + `uniform vec3 uSand,uGrass,uForest,uRock,uHedge; uniform float uField,uWoods,uSnow,uSnowLine; varying vec3 vW,vN;
       void main(){ vec3 n=normalize(vN); float h=vW.y, tex=vn(vW.xz*.13)*.5+vn(vW.xz*.4)*.5, fine=vn(vW.xz*1.7)*.5+vn(vW.xz*4.1)*.5, slope=1.-n.y;
-        vec3 c;
-        if(uTheatre>1.5){
-          // southern England: a patchwork of fields and hedgerows, woods on the hills, white chalk where the land drops to the sea
-          vec2 q=vW.xz/34.+vec2(vn(vW.xz*.013)*.7,vn(vW.xz*.013+9.)*.7), cell=floor(q), f=fract(q);
-          float k=h21(cell); vec3 field=k<.3?vec3(.2,.32,.12):k<.55?vec3(.28,.36,.14):k<.75?vec3(.46,.42,.2):k<.9?vec3(.33,.27,.16):vec3(.16,.26,.1);
-          field*=.88+.24*fine; float hedge=smoothstep(.035,0.,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
-          c=mix(field*.82,vec3(.06,.12,.05),hedge*.8); c=mix(c,vec3(.045,.1,.045)*(.8+.4*fine),smoothstep(.7,.8,vn(vW.xz*.009)+tex*.12));
-          c=mix(vec3(.45,.43,.36),c,smoothstep(.4,2.,h));
-          c=mix(c,vec3(.86,.86,.8)*(.85+.2*fine),smoothstep(.3,.6,slope)*smoothstep(4.,10.,h));
-        } else if(uTheatre>.5){
-          // Midway: coral sand and low scrub
-          c=mix(vec3(.82,.77,.62),vec3(.38,.44,.2),smoothstep(1.6,3.8,h+tex*1.5)*.8)*(.9+.2*fine);
-        } else {
-          c=mix(vec3(.5,.45,.33),vec3(.13,.24,.1),smoothstep(1.2,4.,h+tex*2.));
-          c=mix(c,vec3(.045,.12,.065),smoothstep(6.,14.,h+tex*5.)*.85);
-          c=mix(c,vec3(.3,.29,.27),max(smoothstep(30.,44.,h+tex*6.),smoothstep(.25,.5,slope)));
-          c*=.9+.2*fine;
+        // one shading model for every theatre, driven by THEATRE_STYLE: shore -> grass or fields -> woods -> rock, then snow
+        vec3 c=mix(uSand,uGrass,smoothstep(1.2,4.,h+tex*2.));
+        if(uField>0.){
+          vec2 q=vW.xz/uField+vec2(vn(vW.xz*.013)*.7,vn(vW.xz*.013+9.)*.7), cell=floor(q), f=fract(q);
+          float k=h21(cell); vec3 field=mix(uGrass,uSand,smoothstep(.45,.9,k))*(.72+.45*h21(cell+7.))*(.88+.24*fine);
+          float hedge=smoothstep(.035,0.,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+          c=mix(c,mix(field,uHedge,hedge*.8),smoothstep(.4,2.,h));
         }
+        float woods=uWoods>0.?smoothstep(.7,.8,vn(vW.xz*.009)+tex*.12)*uWoods:smoothstep(6.,14.,h+tex*5.)*.85;
+        c=mix(c,uForest*(.8+.4*fine),woods);
+        c=mix(c,uRock*(.85+.2*fine),max(smoothstep(30.,44.,h+tex*6.),smoothstep(.3,.55,slope)*smoothstep(3.,9.,h)));
+        c*=.9+.2*fine;
+        c=mix(c,vec3(.9,.93,.97)*(.92+.1*fine),max(uSnow*smoothstep(.6,.3,slope),smoothstep(uSnowLine,uSnowLine+8.,h+tex*6.)));
         float sun=max(dot(n,SUN),0.); c*=(.4+1.25*sun)*(.86+.28*tex); c=mix(c,c*vec3(.75,.85,1.1),.35*(1.-sun));
         gl_FragColor=vec4(hazed(c,length(cameraPosition-vW)),1.); }` }));
   land.frustumCulled = false; scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}",
-    fragmentShader: NOISE + `uniform sampler2D uDepth; uniform float uTheatre; varying vec3 vW;
+    fragmentShader: NOISE + `uniform sampler2D uDepth; uniform vec3 uShallow,uDeep; varying vec3 vW;
       void main(){ float dist=length(cameraPosition-vW), lod=smoothstep(4200.,500.,dist), t=uTime; vec2 uv=vW.xz/${(MAP_HALF * 2).toFixed(1)}+.5;
         float bed=(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)?-60.:texture2D(uDepth,uv).r, depth=clamp(-bed/18.,0.,1.);
         vec3 V=normalize(cameraPosition-vW); vec2 q=vW.xz*.035;
         float a=vn(q+vec2(t*.6,t*.3))+.5*vn(q*2.3-vec2(t*.5,t*.8)), b=vn(q+vec2(5.2-t*.4,1.3+t*.5))+.5*vn(q*2.3+vec2(t*.7,3.1));
         vec3 wn=normalize(vec3((a-.75)*.35*lod,1.,(b-.75)*.35*lod));
-        vec3 shallow=uTheatre>1.5?vec3(.09,.22,.2):uTheatre>.5?vec3(.05,.42,.42):vec3(.04,.27,.3), deep=uTheatre>1.5?vec3(.02,.07,.09):vec3(.008,.05,.115);
-        vec3 c=mix(shallow,deep,pow(depth,.5))*(.9+.15*a);
+        vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a);
         c=mix(c,vec3(.34,.5,.72),(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.7);
         c+=vec3(3.,2.7,2.)*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
         float surf=smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
@@ -227,6 +239,55 @@ export function createWorld(canvas) {
       g.add(flat(105, 225, 10, 100, 0.5, [0.55, 0.53, 0.48]), flat(105, 225, 10, 90, -0.6, [0.55, 0.53, 0.48]), flat(-80, 255, 9, 120, 1.2, [0.55, 0.53, 0.48]));
       g.add(instanced([[-110, 240, 18, 12, 6, 0.4, 0.4, 0.36], [-60, 270, 14, 10, 5, 0.42, 0.4, 0.36], [-40, 240, 5, 5, 4, 0.6, 0.6, 0.58], [-30, 250, 5, 5, 4, 0.6, 0.6, 0.58], [95, 210, 12, 8, 4, 0.4, 0.4, 0.36]], stone));
       const yorktown = buildCarrierGroup({ hostile: false }); yorktown.position.set(200, 0, 700); yorktown.rotation.set(0, -0.6, 0); g.add(yorktown);
+    }
+    // generic helpers for the other theatres: a town of boxes, an airfield, ships at anchor
+    const town = (cx, cz, rx, rz, step, maxH, tint) => {
+      const items = [];
+      for (let x = cx - rx; x <= cx + rx; x += step) for (let z = cz - rz; z <= cz + rz; z += step) {
+        const jx = x + (rnd() - 0.5) * step * 0.4, jz = z + (rnd() - 0.5) * step * 0.4, d = Math.hypot((jx - cx) / rx, (jz - cz) / rz);
+        if (terrainHeight(jx, jz) < 0.8 || rnd() > 1.1 - d) continue;
+        const k = 0.5 + rnd() * 0.5, [r, gg, b] = tint(rnd());
+        items.push([jx, jz, step * (0.35 + rnd() * 0.35), step * (0.35 + rnd() * 0.35), 2.5 + rnd() * maxH * (1.1 - d), r * k, gg * k, b * k, (rnd() - 0.5) * 0.4]);
+      }
+      return instanced(items, stone);
+    };
+    const airfield = (x, z, yaw, col = [0.42, 0.42, 0.4]) => { g.add(flat(x, z, 18, 260, yaw, col)); g.add(instanced([0, 1, 2].map((k) => [x + Math.cos(yaw) * 40 + k * Math.sin(yaw) * 26, z - Math.sin(yaw) * 40 + k * Math.cos(yaw) * 26, 20, 14, 7, 0.34, 0.32, 0.3, yaw]), stone)); };
+    const ships = (x, z, n, yaw, gap = 45) => { for (let k = 0; k < n; k++) { const m = buildMerchantGroup(); m.scale.setScalar(2.2); m.position.set(x + Math.cos(yaw) * k * gap, 0, z - Math.sin(yaw) * k * gap); m.rotation.set(0, yaw, 0); g.add(m); } };
+    const timber = (t) => (t < 0.5 ? [0.5, 0.42, 0.32] : [0.6, 0.58, 0.54]);
+    if (id === "oahu") {
+      ships(-60, 620, 7, 0.45, 32);   // Battleship Row along Ford Island
+      airfield(300, 900, 0.3); airfield(-100, 100, 1.2, [0.36, 0.4, 0.3]); airfield(-300, -880, 0.2, [0.4, 0.42, 0.32]);
+      g.add(town(250, 980, 160, 80, 16, 6, timber));
+    } else if (id === "seto") {
+      ships(120, 690, 5, 0.2, 50);
+      g.add(town(200, 840, 260, 90, 14, 7, (t) => (t < 0.6 ? [0.3, 0.3, 0.32] : [0.5, 0.46, 0.4])));
+    } else if (id === "lowlands") {
+      airfield(100, 600, 0.6, [0.72, 0.74, 0.76]); airfield(-700, 900, -0.3, [0.72, 0.74, 0.76]);
+      g.add(town(-450, 300, 130, 110, 14, 6, (t) => (t < 0.6 ? [0.45, 0.25, 0.18] : [0.6, 0.6, 0.6])), town(500, 1000, 110, 90, 14, 6, () => [0.45, 0.28, 0.2]));
+    } else if (id === "yalu") {
+      g.add(town(-900, -380, 180, 90, 13, 5, (t) => (t < 0.5 ? [0.4, 0.36, 0.3] : [0.3, 0.3, 0.3])));
+      g.add(instanced([0, 1].map((k) => [-640 + k * 22, -560 + 140 * Math.sin(-640 / 520), 6, 260, 4, 0.25, 0.25, 0.25, 0.1]), stone));   // the Yalu bridges
+    } else if (id === "delta") {
+      g.add(town(-60, 730, 300, 240, 13, 8, (t) => (t < 0.4 ? [0.6, 0.55, 0.42] : t < 0.7 ? [0.55, 0.3, 0.22] : [0.65, 0.65, 0.6])));
+      g.add(instanced(Array.from({ length: 14 }, (_, k) => [-300 + (k % 7) * 14 - 40, 450 + Math.floor(k / 7) * 30, 10, 60, 3, 0.25, 0.22, 0.2, 0]), stone));   // Yen Vien rail yard
+      airfield(400, 300, 0.2, [0.4, 0.4, 0.36]);
+    } else if (id === "arctic") {
+      g.add(instanced([[0, 700, 40, 40, 10, 0.5, 0.55, 0.6], [0, 700, 4, 4, 90, 0.7, 0.72, 0.75], [30, 690, 18, 18, 18, 0.4, 0.45, 0.5], [-30, 720, 14, 14, 6, 0.4, 0.45, 0.5]], stone));
+      g.add(instanced([[0, 700, 6, 6, 2, 0.4, 2.4, 3]], new THREE.MeshBasicMaterial({ color: 0xffffff })).translateY(90));
+    } else if (id === "megacity") {
+      const towers = [], neon = [];
+      for (let x = -900; x <= 900; x += 30) for (let z = -200; z <= 1600; z += 30) {
+        const d = Math.hypot(x, z - 700); if (d > 950 || rnd() > 1.15 - d / 950) continue;
+        const h = 6 + rnd() * 55 * (1.15 - d / 950) + (d < 120 ? 40 : 0), w = 10 + rnd() * 10, hue = rnd();
+        towers.push([x, z, w, w, h, 0.06, 0.07, 0.09, 0]);
+        neon.push([x, z, w + 0.6, w + 0.6, 0.8, ...(hue < 0.4 ? [0.3, 1.8, 2.6] : hue < 0.7 ? [2.6, 0.4, 1.8] : [2.4, 1.6, 0.3]), 0]);
+      }
+      g.add(instanced(towers, stone));
+      const caps = instanced(neon.map((n, i) => { const t = towers[i]; return [n[0], n[1], n[2], n[3], 0.8, n[5], n[6], n[7], 0]; }), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      // lift each neon band to the top of its tower
+      const o = new THREE.Object3D(), mtx = new THREE.Matrix4();
+      towers.forEach((t, i) => { caps.getMatrixAt(i, mtx); o.position.setFromMatrixPosition(mtx); o.position.y += t[4] - 1; o.scale.set(t[2] + 0.6, 0.8, t[3] + 0.6); o.rotation.set(0, 0, 0); o.updateMatrix(); caps.setMatrixAt(i, o.matrix); });
+      caps.instanceMatrix.needsUpdate = true; g.add(caps);
     }
     landmarks[id] = g; scene.add(g);
   }

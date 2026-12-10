@@ -99,7 +99,9 @@ export function GameOverlays({ hud, best, newBest, campaign, onCampaignChange, m
   const camp = CAMPAIGNS.find((c) => c.id === campaign) || CAMPAIGNS[0];
   const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
   const list = won ? missionsOf(campaignOf(hud.mission).id) : [], finale = won && list[list.length - 1]?.index === hud.mission;
-  const FINALE = { strait: "The strait is yours", midway: "The tide turns in the Pacific", britain: "The few held the sky" };
+  const FINALE = { strait: "The strait is yours", midway: "The tide turns in the Pacific", britain: "The few held the sky", pearl: "Oahu fought back",
+    kure: "The 343rd held the sky", bodenplatte: "The last great raid is broken", korea: "MiG Alley is yours", hanoi: "The sky over Hanoi held",
+    aurora: "The ice is quiet again", neon: "New Kaigan shines on" };
   const goalName = MISSIONS[hud.mission]?.goal?.target?.name;
   return (
     <div className="overlay">

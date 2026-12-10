@@ -43,10 +43,61 @@ export const AIRCRAFT = [
   { id: 13, name: "He 111", era: "ww2", role: "Heavy bomber", stats: { agility: 0.5, guns: 0.5, hull: 90 }, bombs: 0, color: [0.4, 0.43, 0.37],
     body: [[0, -5.4], [0.75, -5], [0.9, -3], [0.75, 3.2], [0.35, 5], [0, 5.2]], wing: [[0.85, -1.6], [6.4, -0.7], [6.5, 0.4], [0.85, 1.3]],
     stab: [[0.35, 4], [2.3, 4.2], [2.3, 5], [0.35, 5.1]], fin: [[2.4, 0], [4.8, 0], [4.6, 1.8], [3.4, 1.8]], finX: 0, cant: 0, nozzles: [], props: [[-2.4, -2.2, 1.2], [2.4, -2.2, 1.2]], hump: [0.7, 0.6, 2.6] },
+  // --- Early jets (era "korea": guns only, no radar lock) and 1970s jets (era "cold": two heat-seeking missiles)
+  { id: 14, name: "MiG-21", era: "cold", role: "Fast delta interceptor, two missiles", stats: { agility: 1.05, guns: 1, hull: 110 }, missiles: 2, color: [0.62, 0.64, 0.62],
+    body: [[0, -5.6], [0.45, -5.2], [0.6, -3.5], [0.75, 2.8], [0.6, 4.3], [0, 4.3]], wing: [[0.7, -1.4], [3.3, 2.3], [3.3, 2.7], [0.75, 2.7]],
+    stab: [[0.6, 3.3], [1.8, 4.3], [1.8, 4.6], [0.6, 4.4]], fin: [[1.6, 0], [3.9, 0], [4.3, 1.9], [3.4, 1.9]], finX: 0, cant: 0, nozzles: [[0, 4.3, 0.5]], hump: [0.5, 0.45, 3] },
+  { id: 15, name: "F-4 Phantom", era: "cold", role: "Heavy two-seat fighter", stats: { agility: 0.9, guns: 1, hull: 120 }, missiles: 2, color: [0.42, 0.44, 0.36],
+    body: [[0, -6], [0.5, -5.4], [0.8, -3.4], [1.4, -2], [1.4, 3.4], [0.9, 4.6], [0, 4.6]], wing: [[1.3, -1.2], [3.6, 1.6], [4.3, 1.5], [4.3, 2.3], [1.3, 2.8]],
+    stab: [[0.9, 3.6], [2.6, 4.9], [2.6, 5.4], [0.9, 4.8]], fin: [[2.1, 0], [4.4, 0], [4.8, 1.6], [3.8, 1.6]], finX: 0, cant: 0, nozzles: [[-0.55, 4.6, 0.45], [0.55, 4.6, 0.45]], hump: [0.75, 0.55, 3.6] },
+  { id: 16, name: "B-52", era: "cold", role: "Strategic bomber", stats: { agility: 0.4, guns: 0.6, hull: 260 }, missiles: 0, color: [0.55, 0.55, 0.52],
+    body: [[0, -7.5], [0.8, -7], [1, -5], [0.9, 5.5], [0.5, 7.5], [0, 7.5]], wing: [[0.9, -2], [8.8, 2.2], [9, 3], [0.9, 1.2]],
+    stab: [[0.5, 5.6], [3, 7], [3, 7.6], [0.5, 7.4]], fin: [[2.4, 0], [6, 0], [6.4, 2.4], [5, 2.4]], finX: 0, cant: 0, nozzles: [[-2.6, 0.6, 0.4], [-5, 2, 0.4], [2.6, 0.6, 0.4], [5, 2, 0.4]], hump: [0.7, 0.6, 3] },
+  { id: 17, name: "F-86 Sabre", era: "korea", role: "Six guns, steady in a turn", stats: { agility: 1, guns: 1.15, hull: 100 }, missiles: 0, color: [0.7, 0.72, 0.72],
+    body: [[0, -4.8], [0.65, -4.6], [0.8, -2.8], [0.75, 2.8], [0.45, 4.6], [0, 4.6]], wing: [[0.75, -1.2], [4.2, 1.4], [4.3, 2], [0.75, 1.4]],
+    stab: [[0.45, 3.5], [1.9, 4.5], [1.9, 4.9], [0.45, 4.6]], fin: [[1.7, 0], [3.9, 0], [4.4, 1.8], [3.4, 1.8]], finX: 0, cant: 0, nozzles: [[0, 4.6, 0.45]], hump: [0.55, 0.5, 2] },
+  { id: 18, name: "MiG-15", era: "korea", role: "Climbs fast, hits hard", stats: { agility: 1.05, guns: 1.2, hull: 36 }, missiles: 0, color: [0.66, 0.68, 0.68],
+    body: [[0, -4.4], [0.7, -4.3], [0.85, -2.6], [0.8, 2.2], [0.45, 4], [0, 4]], wing: [[0.8, -1.1], [4, 1.1], [4, 1.8], [0.8, 1.5]],
+    stab: [[0.4, 4.3], [1.7, 5], [1.7, 5.4], [0.4, 5]], fin: [[1.6, 0], [3.4, 0], [4.6, 2.2], [3.6, 2.2]], finX: 0, cant: 0, nozzles: [[0, 4, 0.5]], hump: [0.5, 0.48, 1.8] },
+  // --- More 1940s piston aircraft
+  { id: 19, name: "N1K2-J Shiden-Kai", era: "ww2", role: "Tough, combat flaps for tight turns", stats: { agility: 1.08, guns: 1.15, hull: 110 }, bombs: 0, color: [0.28, 0.34, 0.24],
+    body: [[0, -4.6], [0.7, -4.3], [0.9, -2.6], [0.8, 1.8], [0.35, 4.2], [0, 4.5]], wing: [[0.8, -1.5], [4.6, -0.9], [4.7, 0.1], [0.8, 0.9]],
+    stab: [[0.35, 3.3], [1.9, 3.5], [1.9, 4.2], [0.35, 4.3]], fin: [[2.1, 0], [4.3, 0], [4.1, 1.6], [3.1, 1.6]], finX: 0, cant: 0, nozzles: [], props: [[0, -4.65, 1.4]], hump: [0.55, 0.52, 1.9] },
+  { id: 20, name: "F6F Hellcat", era: "ww2", role: "Rugged carrier fighter", stats: { agility: 1, guns: 1.05, hull: 40 }, bombs: 0, color: [0.2, 0.26, 0.38],
+    body: [[0, -4.6], [0.8, -4.3], [1, -2.5], [0.9, 1.8], [0.4, 4.2], [0, 4.5]], wing: [[0.9, -1.6], [4.9, -0.95], [4.9, 0.2], [0.9, 1]],
+    stab: [[0.4, 3.3], [2, 3.5], [2, 4.2], [0.4, 4.3]], fin: [[2.1, 0], [4.4, 0], [4.2, 1.7], [3.1, 1.7]], finX: 0, cant: 0, nozzles: [], props: [[0, -4.65, 1.45]], hump: [0.6, 0.55, 2] },
+  { id: 21, name: "SB2C Helldiver", era: "ww2", role: "Dive bomber", stats: { agility: 0.7, guns: 0.5, hull: 48 }, bombs: 0, color: [0.22, 0.28, 0.4],
+    body: [[0, -4.9], [0.75, -4.6], [0.9, -2.8], [0.8, 2.3], [0.35, 4.6], [0, 4.9]], wing: [[0.85, -1.4], [5.3, -0.7], [5.3, 0.4], [0.85, 1.3]],
+    stab: [[0.35, 3.6], [2.2, 3.8], [2.2, 4.6], [0.35, 4.7]], fin: [[2.2, 0], [4.6, 0], [4.4, 1.8], [3.3, 1.8]], finX: 0, cant: 0, nozzles: [], props: [[0, -4.95, 1.4]], hump: [0.55, 0.55, 2.6] },
+  { id: 22, name: "P-40 Warhawk", era: "ww2", role: "Dives fast, tough airframe", stats: { agility: 0.95, guns: 1.05, hull: 110 }, bombs: 0, color: [0.4, 0.38, 0.26],
+    body: [[0, -4.9], [0.6, -4.6], [0.8, -2.6], [0.7, 2], [0.3, 4.4], [0, 4.7]], wing: [[0.7, -1.5], [4.4, -0.8], [4.5, 0.2], [0.7, 0.9]],
+    stab: [[0.3, 3.4], [1.9, 3.6], [1.9, 4.3], [0.3, 4.4]], fin: [[2.1, 0], [4.4, 0], [4.2, 1.7], [3.2, 1.7]], finX: 0, cant: 0, nozzles: [], props: [[0, -4.95, 1.3]], hump: [0.5, 0.5, 1.8] },
+  { id: 23, name: "B5N Kate", era: "ww2", role: "Torpedo bomber", stats: { agility: 0.6, guns: 0.5, hull: 40 }, bombs: 0, color: [0.38, 0.44, 0.3],
+    body: [[0, -5], [0.65, -4.7], [0.8, -2.8], [0.7, 2.4], [0.3, 4.7], [0, 5]], wing: [[0.75, -1.4], [5.2, -0.8], [5.4, 0], [5.2, 0.5], [0.75, 1.2]],
+    stab: [[0.3, 3.7], [2.1, 4], [2.1, 4.7], [0.3, 4.8]], fin: [[2.2, 0], [4.5, 0], [4.3, 1.7], [3.3, 1.7]], finX: 0, cant: 0, nozzles: [], props: [[0, -5.05, 1.35]], hump: [0.5, 0.5, 3.2] },
+  { id: 24, name: "P-51 Mustang", era: "ww2", role: "Fast and long-legged", stats: { agility: 1.08, guns: 1.05, hull: 95 }, bombs: 0, color: [0.66, 0.68, 0.66],
+    body: [[0, -5], [0.55, -4.7], [0.72, -2.8], [0.7, 1.4], [0.3, 4.5], [0, 4.8]], wing: [[0.7, -1.4], [4.6, -0.6], [4.6, 0.2], [0.7, 0.95]],
+    stab: [[0.3, 3.6], [1.8, 3.8], [1.8, 4.4], [0.3, 4.5]], fin: [[2.1, 0], [4.5, 0], [4.3, 1.6], [3.3, 1.6]], finX: 0, cant: 0, nozzles: [], props: [[0, -5.05, 1.4]], hump: [0.45, 0.48, 1.8] },
+  { id: 25, name: "Fw 190", era: "ww2", role: "Fighter-bomber", stats: { agility: 1.05, guns: 1.15, hull: 42 }, bombs: 0, color: [0.4, 0.42, 0.4],
+    body: [[0, -4.5], [0.8, -4.3], [0.9, -2.6], [0.75, 1.6], [0.3, 4.2], [0, 4.4]], wing: [[0.85, -1.4], [4.2, -0.8], [4.3, 0.1], [0.85, 0.85]],
+    stab: [[0.3, 3.3], [1.7, 3.5], [1.7, 4.1], [0.3, 4.2]], fin: [[2.1, 0], [4.2, 0], [4, 1.5], [3.1, 1.5]], finX: 0, cant: 0, nozzles: [], props: [[0, -4.55, 1.35]], hump: [0.5, 0.5, 1.7] },
+  // --- Fiction, 2080s-2090s (era "future": faster, four missiles)
+  { id: 26, name: "Valkyrie X-9", era: "future", role: "Forward-swept interceptor", stats: { agility: 1.12, guns: 1.1, hull: 110 }, missiles: 4, color: [0.85, 0.86, 0.9],
+    body: [[0, -5.8], [0.4, -5], [0.9, -2.8], [1.3, -1], [1.2, 3.2], [0.7, 4.5], [0, 4.5]], wing: [[1.2, 0.2], [4.6, -1.6], [4.8, -1], [1.3, 2.4]],
+    stab: [[0.9, -3.4], [2.2, -3.6], [2.2, -3.1], [0.9, -2.6]], fin: [[1.8, 0], [3.8, 0], [4.3, 1.8], [3.4, 1.8]], finX: 0.9, cant: 0.5, nozzles: [[-0.45, 4.5, 0.42], [0.45, 4.5, 0.42]], hump: [0.7, 0.5, 3.4] },
+  { id: 27, name: "Kitsune", era: "future", role: "Flying-wing striker, heavy hull", stats: { agility: 0.98, guns: 1, hull: 140 }, missiles: 4, color: [0.95, 0.55, 0.3],
+    body: [[0, -5], [0.9, -4], [1.6, -2], [1.7, 2.5], [0.9, 3.8], [0, 3.4]], wing: [[1.6, -2], [5.2, 2.2], [4.6, 3], [3.2, 2.4], [1.7, 3]],
+    stab: [[0.5, 3.4], [0.6, 3.5], [0.6, 3.6], [0.5, 3.5]], fin: [[0.2, 0], [0.4, 0], [0.4, 0.2], [0.2, 0.2]], finX: 0, cant: 0, nozzles: [[-0.5, 3.6, 0.4], [0.5, 3.6, 0.4]], hump: [0.8, 0.55, 3] },
+  { id: 28, name: "Wasp drone", era: "future", role: "Swarm drone", stats: { agility: 1.2, guns: 0.8, hull: 22 }, missiles: 0, color: [0.2, 0.22, 0.26],
+    body: [[0, -3], [0.6, -2.4], [0.8, 0], [0.6, 2], [0, 2.4]], wing: [[0.6, -1], [3, 0.6], [3, 1.2], [0.6, 1.4]],
+    stab: [[0.4, 2], [1, 2.4], [1, 2.6], [0.4, 2.4]], fin: [[0.6, 0], [1.6, 0], [1.9, 0.9], [1.4, 0.9]], finX: 0.5, cant: 0.6, nozzles: [[0, 2.4, 0.35]], hump: [0.45, 0.4, 1.2] },
+  { id: 29, name: "Hive carrier", era: "future", role: "Heavy drone carrier", stats: { agility: 0.45, guns: 0.6, hull: 200 }, missiles: 0, color: [0.18, 0.18, 0.22],
+    body: [[0, -6.5], [1.8, -5.5], [2.6, -2], [2.6, 4], [1.6, 6], [0, 6]], wing: [[2.5, -1.5], [7.5, 2.5], [7, 4], [2.6, 3.5]],
+    stab: [[1.6, 5.4], [3, 6.4], [3, 6.8], [1.6, 6.2]], fin: [[1.6, 0], [3.4, 0], [3.8, 1.6], [3, 1.6]], finX: 2, cant: 0.4, nozzles: [[-1.2, 6, 0.6], [1.2, 6, 0.6]], hump: [1.2, 0.8, 4] },
 ];
 
 // Bombers fly to a target instead of dogfighting (model.js). Ids by role, for campaign rosters.
-export const BOMBER_IDS = new Set([7, 11, 12, 13]);
+export const BOMBER_IDS = new Set([7, 11, 12, 13, 16, 21, 23, 29]);
 
 export const mirrorOutline = (half) => half.map(([x, z]) => [-x, z]);
 // A half outline that starts and ends on the centre line, closed into the whole shape.

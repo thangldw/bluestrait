@@ -1,6 +1,8 @@
 // Story mode: a short interactive film before each historical mission, then you fly that moment in the aircraft of the day.
 // Midway (3-7 June 1942): times are local Midway times from the US Navy's combat narrative and NHHC H-Gram 006.
-// Battle of Britain (July-September 1940): dates and figures from the RAF Benevolent Fund timeline and IWM (README, "Story sources").
+// Battle of Britain (July-September 1940): dates and figures from the RAF Benevolent Fund timeline and IWM.
+// Pearl Harbor, Kure, Bodenplatte, Korea and Hanoi: US Air Force, Army, Smithsonian and other sources listed in the README.
+// Aurora Front and Neon Skyline are fiction and say so.
 //
 // Scene `view`: "map" draws the campaign's chart; "sky" and "sea" grade the live 3D theatre behind the text.
 import { MISSIONS } from "./missions.js";
@@ -16,6 +18,13 @@ export const STORY_DISCLAIMERS = {
     title: "This story is true.",
     body: "Each mission opens with a day from the Battle of Britain, then you fly it in a Spitfire or a Hurricane against Bf 109s, Stukas, Dorniers and Heinkels. Dates and figures come from the RAF Benevolent Fund and Imperial War Museums. The flying is simplified.",
   },
+  pearl: { time: "1941", place: "Oahu, Hawaii", view: "sky", mark: null, title: "This story is true.", body: "Each mission opens with a moment from the attack on Pearl Harbor, 7 December 1941, then you fly it in a P-40 against Zeros, Vals and Kates. Times and numbers come from US Air Force and Army histories. The flying is simplified." },
+  kure: { time: "1945", place: "Inland Sea, Japan", view: "sky", mark: null, title: "This story is true.", body: "Each mission opens with a moment from 19 March 1945, when US carrier aircraft struck Kure and the 343rd Air Group rose to meet them. You fly the Shiden-Kai. The flying is simplified." },
+  bodenplatte: { time: "1945", place: "Belgium and the Netherlands", view: "sky", mark: null, title: "This story is true.", body: "Each mission opens with a moment from Operation Bodenplatte, the Luftwaffe's attack on Allied airfields on 1 January 1945. You fly a P-51 Mustang. The flying is simplified." },
+  korea: { time: "1950", place: "North Korea", view: "sky", mark: null, title: "This story is true.", body: "Each mission opens with a moment from the first jet-against-jet air war, over the Yalu River. You fly the F-86 Sabre against the MiG-15. Claims from both sides are disputed; the films say so where it matters. The flying is simplified." },
+  hanoi: { time: "1972", place: "Hanoi", view: "sky", mark: null, title: "This story is true.", body: "Each mission opens with a moment from the December 1972 bombing of Hanoi, which Vietnam calls Điện Biên Phủ trên không. You fly a MiG-21 of the Vietnam People's Air Force. Where US and Vietnamese records differ, the films give both. The raids were at night; the missions are flown by day. The flying is simplified." },
+  aurora: { time: "2081", place: "Polar ice", view: "sky", mark: null, title: "This story is fiction.", body: "Nothing in Aurora Front happened. The aircraft, the swarm and the places are invented." },
+  neon: { time: "2099", place: "New Kaigan", view: "sky", mark: null, title: "This story is fiction.", body: "Nothing in Neon Skyline happened. New Kaigan, its towers and its swarm are invented." },
 };
 // The first historical campaign's disclaimer, kept for older imports.
 export const STORY_DISCLAIMER = STORY_DISCLAIMERS.midway;
@@ -141,6 +150,147 @@ export const STORY = [
       { time: "17 September 1940", place: "Berlin", view: "map", mark: "france",
         title: "The invasion is postponed.",
         body: "Two days later Hitler put off Operation Sea Lion indefinitely. Daylight raids went on until 31 October, now the accepted end of the battle. The Blitz on Britain's cities went on into 1941." },
+    ],
+  },
+  {
+    mission: "pearl-row", campaign: "pearl", chapter: "I", name: "Battleship Row",
+    scenes: [
+      { time: "7 December 1941 · 07:55", place: "Pearl Harbor, Oahu", view: "sea", mark: null, title: "A Sunday morning.", body: "Japanese carrier aircraft struck Pearl Harbor at 07:55. Torpedo bombers came in low across the harbour at the battleships moored along Ford Island." },
+      { time: "7 December 1941 · 08:00", place: "The airfields", view: "sky", mark: null, title: "Caught on the ground.", body: "Wheeler, Hickam and Bellows were hit in the same minutes. Of 188 American aircraft in Hawaii, almost all were destroyed, 155 of them on the ground." },
+    ],
+  },
+  {
+    mission: "pearl-haleiwa", campaign: "pearl", chapter: "II", name: "Haleiwa",
+    scenes: [
+      { time: "About 08:00", place: "Wheeler Field", view: "sky", mark: null, title: "Two pilots drive north.", body: "Second Lieutenants George Welch and Kenneth Taylor of the 47th Pursuit Squadron drove about ten miles to a small strip at Haleiwa, where their P-40s had not been touched." },
+      { time: "7 December 1941", place: "Over Ewa and Wheeler", view: "sky", mark: null, title: "Two planes against many.", body: "They took off in partially armed P-40s and went for the raiders. Welch was credited with four victories. Army pilots flew 25 sorties that day and were credited with ten Japanese aircraft." },
+    ],
+  },
+  {
+    mission: "pearl-second-wave", campaign: "pearl", chapter: "III", name: "Second Wave",
+    scenes: [
+      { time: "7 December 1941", place: "Hickam Field", view: "sea", mark: null, title: "The second wave.", body: "A second wave of dive bombers and fighters followed the first, going again for the ships and the airfields. At Hickam, bombers burned on the flight line and in their hangars." },
+      { time: "7 December 1941", place: "Pearl Harbor", view: "sky", mark: null, title: "Less than two hours.", body: "The attack was over in less than two hours. Japan lost 29 of the 350 aircraft it sent. The next day, the United States declared war on Japan." },
+    ],
+  },
+  {
+    mission: "kure-matsuyama", campaign: "kure", chapter: "I", name: "Over Matsuyama",
+    scenes: [
+      { time: "14 March 1945", place: "Ulithi", view: "sea", mark: null, title: "Task Force 58 sails.", body: "Fifteen US carriers in four task groups left Ulithi on 14 March to strike the Japanese home islands before the invasion of Okinawa." },
+      { time: "19 March 1945 · from 06:18", place: "Over Shikoku", view: "sky", mark: null, title: "The 343rd is waiting.", body: "Fighter sweeps launched for the Kure airfields at 06:18. About 40 fighters of the 343rd Air Group met 20 Hellcats of VBF-17. In 25 minutes, six American and four Japanese pilots were lost." },
+    ],
+  },
+  {
+    mission: "kure-harbour", campaign: "kure", chapter: "II", name: "Kure Harbour",
+    scenes: [
+      { time: "19 March 1945 · morning", place: "Kure", view: "sea", mark: null, title: "What is left of the fleet.", body: "Kure held the battleships Yamato, Haruna, Hyūga and Ise, the carriers Amagi and Katsuragi and the cruiser Ōyodo. Helldivers and Avengers dived through heavy anti-aircraft fire." },
+      { time: "19 March 1945", place: "Kure", view: "sky", mark: null, title: "Damaged, not sunk.", body: "Flak brought down 11 Helldivers and 2 Avengers. Several warships were damaged; none was sunk." },
+    ],
+  },
+  {
+    mission: "kure-last", campaign: "kure", chapter: "III", name: "Hold the Sky",
+    scenes: [
+      { time: "19 March 1945 · 07:08", place: "Off Shikoku", view: "sea", mark: null, title: "The fleet is hit back.", body: "Japanese aircraft found the carriers. At 07:08 two bombs hit Franklin as she launched her second strike. Hundreds of her crew were killed." },
+      { time: "19 March 1945", place: "Over the Inland Sea", view: "sky", mark: null, title: "The day's count.", body: "In the fighter battles of the day, 25 Japanese and 14 American aircraft were shot down. US troops landed on Okinawa less than two weeks later." },
+    ],
+  },
+  {
+    mission: "boden-asch", campaign: "bodenplatte", chapter: "I", name: "Asch",
+    scenes: [
+      { time: "1 January 1945", place: "The Low Countries", view: "sky", mark: null, title: "Operation Bodenplatte.", body: "On New Year's morning the Luftwaffe sent hundreds of fighters at low level against Allied airfields in Belgium, the Netherlands and France, all at once." },
+      { time: "1 January 1945", place: "Asch, Belgium", view: "sky", mark: null, title: "Caught taking off.", body: "At Asch, JG 11's Fw 190s and Bf 109s arrived as American fighters were getting airborne. The Americans claimed 35 victories and lost one P-47." },
+    ],
+  },
+  {
+    mission: "boden-eindhoven", campaign: "bodenplatte", chapter: "II", name: "Eindhoven",
+    scenes: [
+      { time: "1 January 1945", place: "Eindhoven", view: "sky", mark: null, title: "More than a dozen airfields.", body: "Eindhoven, Volkel, Brussels, Antwerp, St. Trond and others were hit within the same hour. Hundreds of Allied aircraft were destroyed or damaged on the ground." },
+      { time: "1 January 1945", place: "The Low Countries", view: "sky", mark: null, title: "Aircraft, not pilots.", body: "Most of the Allied losses were aircraft parked on the ground, and aircraft could be replaced." },
+    ],
+  },
+  {
+    mission: "boden-home", campaign: "bodenplatte", chapter: "III", name: "Hangover Raid",
+    scenes: [
+      { time: "1 January 1945", place: "Over the front", view: "sky", mark: null, title: "The way home.", body: "Many raiders were shot down on the way home, some by their own anti-aircraft guns, which had not been told about the operation." },
+      { time: "1 January 1945", place: "Germany", view: "sky", mark: null, title: "A cost it could not pay.", body: "213 German pilots were killed, missing or captured, with 21 more wounded. The Luftwaffe never mounted an attack on this scale again." },
+    ],
+  },
+  {
+    mission: "korea-first", campaign: "korea", chapter: "I", name: "First Jet Fight",
+    scenes: [
+      { time: "November 1950", place: "North Korea", view: "sky", mark: null, title: "A new fighter appears.", body: "In late 1950 the Soviet-built MiG-15 appeared over Korea and attacked the B-29s and their escorts. The first F-86 Sabres reached Kimpo near Seoul on 15 December." },
+      { time: "17 December 1950", place: "Near Sinuiju", view: "sky", mark: null, title: "Swept wing against swept wing.", body: "The Sabres flew slowly to lure the MiGs up. Col. Bruce Hinton of the 336th claimed a MiG about ten miles south-east of Sinuiju, in the first known fight between swept-wing jets." },
+    ],
+  },
+  {
+    mission: "korea-black-thursday", campaign: "korea", chapter: "II", name: "Black Thursday",
+    scenes: [
+      { time: "23 October 1951", place: "Namsi", view: "sky", mark: null, title: "The bombers come north.", body: "A formation of B-29s with fighter escort headed for the new airfield at Namsi. A large force of MiGs came up from across the Yalu to meet them." },
+      { time: "23 October 1951", place: "MiG Alley", view: "sky", mark: null, title: "Black Thursday.", body: "Several B-29s were lost or badly damaged. Soon afterwards, daylight B-29 raids into MiG Alley stopped." },
+    ],
+  },
+  {
+    mission: "korea-honchos", campaign: "korea", chapter: "III", name: "Honchos",
+    scenes: [
+      { time: "1951-1953", place: "The Yalu River", view: "sky", mark: null, title: "MiG Alley.", body: "The north-west corner of Korea along the Yalu became MiG Alley. MiGs climbed from bases across the river in China, where UN pilots were not allowed to follow." },
+      { time: "1953", place: "Korea", view: "sky", mark: null, title: "Two sets of numbers.", body: "The US credited Sabre pilots with almost 800 victories for fewer than 80 Sabres lost. Soviet and Chinese records dispute these figures." },
+    ],
+  },
+  {
+    mission: "hanoi-first-night", campaign: "hanoi", chapter: "I", name: "18 December",
+    scenes: [
+      { time: "18 December 1972", place: "Hanoi", view: "sky", mark: null, title: "The B-52s come.", body: "On the night of 18 December waves of B-52s began bombing targets around Hanoi and Haiphong. The US called it Linebacker II; Vietnam calls it Điện Biên Phủ trên không." },
+      { time: "December 1972", place: "Hanoi", view: "sky", mark: null, title: "Fighters and missiles together.", body: "MiG pilots shadowed the bomber streams and passed their height to the missile batteries on the ground." },
+    ],
+  },
+  {
+    mission: "hanoi-yen-vien", campaign: "hanoi", chapter: "II", name: "Yen Vien",
+    scenes: [
+      { time: "December 1972", place: "Yên Viên", view: "sky", mark: null, title: "Night after night.", body: "The raids went on almost every night, against rail yards like Yên Viên, depots, power plants and airfields." },
+      { time: "24 December 1972", place: "Hanoi", view: "sky", mark: null, title: "A pause for Christmas.", body: "By the pause for Christmas, eleven B-52s had been shot down. The bombers changed their tactics and came back on 26 December." },
+    ],
+  },
+  {
+    mission: "hanoi-27-december", campaign: "hanoi", chapter: "III", name: "27 December",
+    scenes: [
+      { time: "27 December 1972", place: "Over north-west Vietnam", view: "sky", mark: null, title: "Phạm Tuân's night.", body: "Vietnam credits MiG-21 pilot Phạm Tuân with shooting down a B-52 that night. US records attribute their B-52 losses to missiles." },
+      { time: "29 December 1972", place: "Hanoi", view: "sky", mark: null, title: "The raids end.", body: "The bombing ended on 29 December. US records list 15 B-52s lost; Vietnam's count is higher. The Paris Peace Accords were signed a month later." },
+    ],
+  },
+  {
+    mission: "aurora-whiteout", campaign: "aurora", chapter: "I", name: "Whiteout",
+    scenes: [
+      { time: "2081", place: "The polar ice", view: "sky", mark: null, title: "The swarm wakes.", body: "A drone swarm built to map the ice stopped answering its makers. Then it started building more of itself." },
+    ],
+  },
+  {
+    mission: "aurora-relay", campaign: "aurora", chapter: "II", name: "Relay Station",
+    scenes: [
+      { time: "2081", place: "Relay Station Nord", view: "sky", mark: null, title: "The last link.", body: "The relay on the ice is all that connects the northern towns to the south. The swarm has worked that out." },
+    ],
+  },
+  {
+    mission: "aurora-hive", campaign: "aurora", chapter: "III", name: "The Hive",
+    scenes: [
+      { time: "2081", place: "Under the aurora", view: "sky", mark: null, title: "The queen.", body: "Something large is moving under the aurora, and the swarm is gathering around it." },
+    ],
+  },
+  {
+    mission: "neon-rush-hour", campaign: "neon", chapter: "I", name: "Rush Hour",
+    scenes: [
+      { time: "2099", place: "New Kaigan", view: "sky", mark: null, title: "Over the city.", body: "The swarm crossed the sea in one night. By morning it was in the skyways of New Kaigan." },
+    ],
+  },
+  {
+    mission: "neon-arcology", campaign: "neon", chapter: "II", name: "Arcology",
+    scenes: [
+      { time: "2099", place: "The central arcology", view: "sky", mark: null, title: "Ten million people.", body: "Hive carriers are heading for the arcology at the city's heart. It holds ten million people." },
+    ],
+  },
+  {
+    mission: "neon-crown", campaign: "neon", chapter: "III", name: "Neon Crown",
+    scenes: [
+      { time: "2099", place: "New Kaigan", view: "sky", mark: null, title: "Hold until dawn.", body: "The city's shields need one more minute to come up. Hold the sky until they do." },
     ],
   },
 ];
