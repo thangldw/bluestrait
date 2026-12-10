@@ -48,3 +48,8 @@ test("pilot panel exposes rank progress and medals accessibly; HUD has streak ca
   assert.match(hud, /streak-callout/); assert.match(hud, /medal-toast/);
   assert.match(overlays, /<PilotPanel/);
 });
+
+test("wingman radio and livery picker are accessible", () => {
+  assert.match(hud, /aria-label="Wingman radio"/);
+  assert.match(overlays, /aria-label="Paint scheme"/); assert.match(overlays, /Locked until rank/);
+});

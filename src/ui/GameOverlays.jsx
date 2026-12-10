@@ -1,6 +1,9 @@
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
 import { MISSIONS } from "../game/missions.js";
 import { PilotPanel } from "./PilotPanel.jsx";
+import { LIVERIES, liveryUnlocked } from "../game/liveries.js";
+import { RANKS, rankFor } from "../game/progress.js";
+import { Pip } from "./Pip.jsx";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
 
@@ -19,6 +22,25 @@ function Hangar({ selected, onSelect }) {
           </dl>
         </button>
       ))}
+    </div>
+  );
+}
+
+function Liveries({ selected, onSelect, xp }) {
+  const rank = rankFor(xp).index;
+  return (
+    <div className="liveries" role="group" aria-label="Paint scheme">
+      {LIVERIES.map((l) => {
+        const open = liveryUnlocked(l, rank);
+        return (
+          <button key={l.id} type="button" className="livery" aria-pressed={selected === l.id} disabled={!open} onClick={() => onSelect(l.id)}
+            title={open ? l.name : `Unlocks at ${RANKS[l.rank].name}`}>
+            <span className={`swatch swatch-${l.id}`} aria-hidden="true" />
+            <small>{open ? l.name : RANKS[l.rank].name}</small>
+            {!open && <span className="visually-hidden">Locked until rank {RANKS[l.rank].name}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -48,7 +70,7 @@ function Settings({ soundEnabled, onSoundChange, reducedMotion, onReducedMotionC
   );
 }
 
-export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
+export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unlocked, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const brief = MISSIONS[mission]?.brief ?? "Waves keep coming and get harder. How long can you hold the strait?";
@@ -70,6 +92,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
           </>
         ) : (
           <>
+            <Pip className="title-pip" />
             <div className="eyebrow">AIR COMBAT OVER THE STRAIT</div>
             <h1 aria-label="BLUE STRAIT">BLUE <em>STRAIT</em></h1>
             <p>Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.</p>
@@ -79,6 +102,7 @@ export function GameOverlays({ hud, best, newBest, mission, onMissionChange, unl
         <Missions mission={mission} onChange={onMissionChange} unlocked={unlocked} stars={stars} />
         <p className="brief">{brief}</p>
         <Hangar selected={aircraftId} onSelect={onAircraftChange} />
+        {profile && onLiveryChange && <Liveries selected={livery} onSelect={onLiveryChange} xp={profile.xp} />}
         {touchUi ? (
           <div className="keys">
             <span><kbd>Left thumb</kbd>drag to steer</span>

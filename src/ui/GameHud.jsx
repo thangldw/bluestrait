@@ -1,6 +1,7 @@
 import { AIRCRAFT } from "../game/aircraft.js";
 import { CFG } from "../game/config.js";
 import { MISSIONS } from "../game/missions.js";
+import { Pip } from "./Pip.jsx";
 
 // Hold-to-act buttons for touch screens; pointer capture keeps a slid-off thumb from leaving the action stuck on.
 function HoldButton({ className, label, onHold }) {
@@ -20,7 +21,7 @@ function TouchControls({ touch, chase, onToggleView }) {
   );
 }
 
-export function GameHud({ hud, toast, callout, medalToast, chase, touch, onToggleView }) {
+export function GameHud({ hud, toast, callout, medalToast, radio, chase, touch, onToggleView }) {
   if (hud.phase !== "playing") return null;
   const cleared = hud.waveSize ? (1 - hud.hostile / hud.waveSize) * 100 : 0;
   const low = hud.hull < hud.hullMax * 0.35;
@@ -51,6 +52,12 @@ export function GameHud({ hud, toast, callout, medalToast, chase, touch, onToggl
 
       {toast.text && <div className="event-toast" key={toast.at} role="status">{toast.text}</div>}
       {callout?.text && <div className="streak-callout" key={`c${callout.at}`} aria-hidden="true">{callout.text}</div>}
+      {radio?.text && (
+        <div className="radio" key={`r${radio.at}`} role="status" aria-label="Wingman radio">
+          <Pip mood={hud.hull < hud.hullMax * 0.35 && hud.phase === "playing" ? "worried" : "happy"} />
+          <p><b>PIP</b>{radio.text}</p>
+        </div>
+      )}
       {medalToast?.text && <div className="medal-toast" key={`m${medalToast.at}`} role="status">{medalToast.text}</div>}
 
       <section className={`chip hud-hull ${low ? "low" : ""}`} aria-label="Aircraft and hull">

@@ -4,12 +4,12 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 
 | Layer | Files | Role |
 |---|---|---|
-| Simulation (pure) | `src/game/config.js`, `aircraft.js`, `ai.js`, `missions.js`, `terrain.js`, `model.js`, `progress.js` | Seeded, deterministic. `stepGame(state, input, dt)` returns `{ state, events }`. No three.js or DOM. All tunables live in `CFG`. |
+| Simulation (pure) | `src/game/config.js`, `aircraft.js`, `ai.js`, `missions.js`, `terrain.js`, `model.js`, `progress.js`, `liveries.js`, `wingman.js` | Seeded, deterministic. `stepGame(state, input, dt)` returns `{ state, events }`. No three.js or DOM. All tunables live in `CFG`. |
 | Loop | `src/game/useGame.js`, `publish.js` | React hook: reads mouse, keyboard, touch stick and gamepad (`readPad`); steps the model (long frames sliced into 0.05 s steps) unless paused; renders; publishes a throttled snapshot (66 ms) to React. Auto-pauses on blur / hidden tab. |
 | Rendering | `src/game/world.js` | three.js scene: sky, displaced terrain sharing `terrainHeight(x, z)` with the sea depth texture, instanced clouds, procedural aircraft meshes, tracers, missiles, HDR + bloom + ACES. |
 | Symbology | `src/game/overlay.js` | 2D canvas: pitch ladder, heading tape, target boxes, pickup markers, lock diamond, lead ring, radar, warnings, cockpit frame. |
 | Audio | `src/game/audio.js` | WebAudio synthesis driven by simulation events; inert without `AudioContext`. |
-| UI | `src/App.jsx`, `src/ui/*`, `src/styles.css` | Title (missions with stars, hangar), HUD (touch buttons, flagship bar, overdrive), pause menu, results. Persistence keys: `strait-campaign`, `strait-stars`, `strait-pilot` (`{ xp, medals }`), `strait-best`, `strait-aircraft`, `strait-sound`, `strait-reduced-motion`. |
+| UI | `src/App.jsx`, `src/ui/*`, `src/styles.css` | Title (missions with stars, hangar), HUD (touch buttons, flagship bar, overdrive), pause menu, results. Persistence keys: `strait-campaign`, `strait-stars`, `strait-pilot` (`{ xp, medals }`), `strait-livery`, `strait-best`, `strait-aircraft`, `strait-sound`, `strait-reduced-motion`. |
 
 ## Constraints
 
@@ -38,6 +38,10 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 ## Progression
 
 `progress.js` folds simulation events into per-run stats (`foldEvents`, which also returns streak callouts), tests `MEDALS` against them (`earnedMedals`), and maps XP to `RANKS` (`rankFor`). `App.jsx` awards medals as soon as they are earned and banks `xpForScore(score)` once per finished run. Kill events carry `byMissile` and the awarded `score`, which the loop also uses for floating score popups.
+
+## Wingman and liveries
+
+`wingman.js` maps an event batch to one radio line (`won`/`over` first, then wave, ace, clear, pickup, low hull, streak); the loop rate-limits lines to one per 3.5 s except the final one, and `GameHud` shows it with the `Pip` SVG (`src/ui/Pip.jsx`). `liveries.js` lists paint schemes with the rank that unlocks them; `world.setLivery(livery)` recolours the player meshes (sRGB colours; `null` restores each aircraft's own grey).
 
 ## Planned
 

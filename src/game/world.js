@@ -38,6 +38,7 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
   const rim = new THREE.Mesh(new THREE.ShapeGeometry([shapeOf(fullOutline(aircraft.body)), shapeOf(aircraft.wing), shapeOf(mirrorOutline(aircraft.wing)), shapeOf(aircraft.stab), shapeOf(mirrorOutline(aircraft.stab))]).rotateX(Math.PI / 2).scale(1.16, 1, 1.1),
     new THREE.MeshBasicMaterial({ color: hostile ? lin(1.9, 0.25, 0.3) : lin(0.2, 1.3, 1.8), transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   rim.position.y = -0.5; g.add(rim);
+  g.userData.paint = { skin, skin2, base: c };
   g.rotation.order = "YXZ"; g.scale.setScalar(1.5);
   return g;
 }
@@ -233,6 +234,15 @@ export function createWorld(canvas) {
       buildTargets(Math.floor(cssW * pr), Math.floor(cssH * pr));
     },
     setReducedMotion(flag) { reduced = Boolean(flag); },
+    // repaint the player's aircraft; null colours restore each aircraft's own
+    setLivery(livery) {
+      for (const m of playerMeshes) {
+        const { skin, skin2, base } = m.userData.paint;
+        if (!livery?.hull) { skin.color.copy(lin(base[0], base[1], base[2])); skin2.color.copy(lin(base[0] * 0.78, base[1] * 0.78, base[2] * 0.8)); continue; }
+        // livery colours are authored in sRGB, like their CSS swatches
+        skin.color.setRGB(livery.hull[0], livery.hull[1], livery.hull[2], THREE.SRGBColorSpace); skin2.color.setRGB(livery.trim[0], livery.trim[1], livery.trim[2], THREE.SRGBColorSpace);
+      }
+    },
     // Screen position of a world point, in CSS pixels; `on` is false when it is behind the camera or off the edge.
     project(x, y, z) { return toScreen(v.set(x, y, z)); },
     // Screen position of a direction from the eye, for horizon-relative symbology.

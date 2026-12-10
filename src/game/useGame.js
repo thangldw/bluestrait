@@ -6,6 +6,7 @@ import { drawOverlay } from "./overlay.js";
 import { shouldPublish, snapshot } from "./publish.js";
 import { shouldIgnoreKey, steerFromPointer } from "../input.js";
 import { foldEvents, newRun } from "./progress.js";
+import { wingmanLine } from "./wingman.js";
 
 const STICK_RADIUS = 70;
 function drawStick(g, dp, st, r) {
@@ -41,12 +42,13 @@ function drawPopups(g, size, popups, proj, dt) {
 
 const FLIGHT_KEYS = ["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", " ", "shift", "e", "f"];
 
-export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad }) {
+export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery }) {
   const stateRef = useRef(null);
   if (!stateRef.current) stateRef.current = createGameState((Math.random() * 0xffffffff) >>> 0);
   const [hud, setHud] = useState(() => snapshot(stateRef.current));
   const [toast, setToast] = useState({ text: "", at: 0 });
   const [callout, setCallout] = useState({ text: "", at: 0 });
+  const [radio, setRadio] = useState({ text: "", at: 0 });
   const runRef = useRef(newRun());
   const reducedRef = useRef(reducedMotion);
   useEffect(() => { reducedRef.current = reducedMotion; }, [reducedMotion]);
@@ -81,7 +83,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     const observer = new ResizeObserver(resize); observer.observe(canvas); resize();
     const proj = { point: world.project, dir: world.projectDir };
 
-    let frame = 0, previous = performance.now(), published = null, lastPublish = 0, intensity = 0, slowUntil = 0;
+    let frame = 0, previous = performance.now(), published = null, lastPublish = 0, intensity = 0, slowUntil = 0, radioAt = -1e9, wasLow = false;
     const popups = [];
     const tick = (now) => {
       // a short slow-motion beat after the flagship falls or a mission is won
@@ -102,6 +104,13 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
       io.missile = false;
       const streakCall = foldEvents(runRef.current, events);
       if (streakCall) setCallout({ text: streakCall, at: now });
+      if (events.length) {
+        const hullFrac = state.player.hull / state.tune.hull;
+        const line = wingmanLine(events, { hullFrac, streak: runRef.current.streak, wasLow });
+        if (hullFrac < 0.35 && events.some((e) => e.type === "hurt")) wasLow = true; else if (hullFrac > 0.5) wasLow = false;
+        const final = events.some((e) => e.type === "won" || e.type === "over");
+        if (line && (final || now - radioAt > 3500)) { radioAt = now; setRadio({ text: line, at: now }); }
+      }
       for (const e of events) {
         if (e.type === "kill") {
           popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: `+${e.score ?? 100}`, big: e.boss, color: e.boss ? "#ffd166" : e.ace ? "#ff9ab0" : "#f2f6fa" });
@@ -170,6 +179,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   }, [canvasRef, overlayRef, setPaused]);
 
   useEffect(() => { worldRef.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
+  useEffect(() => { worldRef.current?.setLivery(livery); }, [livery]);
   useEffect(() => { audioRef.current?.setEnabled(soundEnabled); }, [soundEnabled]);
 
   const start = useCallback((aircraftId, mission = -1) => {
@@ -190,5 +200,5 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     boost: (on) => { input.current.touchBoost = on; },
     missile: () => { input.current.missile = true; },
   }).current;
-  return { hud, toast, callout, runRef, start, chase, toggleView, touch, paused, setPaused, quit };
+  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit };
 }
