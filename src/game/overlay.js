@@ -1,5 +1,7 @@
 import { CFG } from "./config.js";
 import { AIRCRAFT } from "./aircraft.js";
+import { MISSIONS } from "./missions.js";
+import { terrainHeight } from "./terrain.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const HUD = "90,255,170", FONT = '"Barlow Condensed", sans-serif';
@@ -51,23 +53,38 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
     const box = (x, label, value, hot) => { g.strokeStyle = g.fillStyle = `rgba(${hot ? "255,209,102" : HUD},.92)`; g.strokeRect(x - 38 * dp, cy - 14 * dp, 76 * dp, 28 * dp); text(17, 700); g.fillText(value, x, cy + dp); text(11); g.fillText(label, x, cy - 24 * dp); text(13); };
     box(cx - Math.min(W * 0.3, 330 * dp), view.boost ? "KT · BURNER" : "KT", String(Math.round(p.speed * 4.6)), view.boost);
     box(cx + Math.min(W * 0.3, 330 * dp), "FT", String(Math.round(p.y * 3.2) * 10), p.y < CFG.minAltitude + 30);
+    // what the mission is defending: a blue square over the target, with how many bombers have got through
+    const goal = MISSIONS[state.mission]?.goal;
+    if (goal?.type === "target") {
+      const t = goal.target, s = at(proj.point(t.x, Math.max(0, terrainHeight(t.x, t.z)) + 12, t.z)), danger = state.leaked >= goal.allowed;
+      g.strokeStyle = g.fillStyle = danger ? "rgba(255,77,109,.95)" : "rgba(120,200,255,.95)";
+      if (s.on) { const r = 11 * dp; g.strokeRect(s.x - r, s.y - r, 2 * r, 2 * r); text(12, 700); g.fillText(`${t.name} · ${state.leaked}/${goal.allowed + 1}`, s.x, s.y - r - 10 * dp); text(13); }
+    }
+    // dive bombing: where a bomb dropped now would land
+    if (state.tune.bombs && p.missiles > 0) {
+      const vx = p.fx * p.speed, vy = p.fy * p.speed, vz = p.fz * p.speed, G = CFG.bombGravity, t = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0, p.y - CFG.shipY))) / G;
+      const s = at(proj.point(p.x + vx * t, CFG.shipY, p.z + vz * t));
+      if (s.on) { g.strokeStyle = g.fillStyle = "rgba(255,209,102,.95)"; g.beginPath(); g.arc(s.x, s.y, 10 * dp, 0, 6.3); g.moveTo(s.x - 16 * dp, s.y); g.lineTo(s.x + 16 * dp, s.y); g.moveTo(s.x, s.y - 16 * dp); g.lineTo(s.x, s.y + 16 * dp); g.stroke(); text(11, 700); g.fillText("BOMB", s.x, s.y + 24 * dp); text(13); }
+    }
     // bandits
     let onTail = false;
     state.enemies.forEach((e, i) => {
       if (!e.alive) return;
-      const s = at(proj.point(e.x, e.y, e.z)), dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, dist = Math.hypot(dx, dy, dz) || 1, hot = e.ground ? dist < CFG.flakRange : e.mode === "attack", col = hot ? "255,77,109" : "255,150,90";
+      const s = at(proj.point(e.x, e.y, e.z)), dx = e.x - p.x, dy = e.y - p.y, dz = e.z - p.z, dist = Math.hypot(dx, dy, dz) || 1, hot = e.ground ? dist < CFG.flakRange : e.mode === "attack", col = e.decor ? "255,209,102" : e.bomber ? "255,120,200" : hot ? "255,77,109" : "255,150,90";
       if (hot && !e.ground && dist < 420 && (p.fx * dx + p.fy * dy + p.fz * dz) / dist < -0.2) onTail = true;
       if (s.on) {
         const b = clamp(2400 / dist, 12, 46) * dp; g.strokeStyle = `rgba(${col},.95)`; g.beginPath();
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + sx * b, s.y + sy * (b - 7 * dp)); g.lineTo(s.x + sx * b, s.y + sy * b); g.lineTo(s.x + sx * (b - 7 * dp), s.y + sy * b); }
-        g.stroke(); g.fillStyle = `rgba(${col},.9)`; g.fillRect(s.x - b, s.y + b + 4 * dp, 2 * b * Math.max(0, e.hp / e.max), 2.5 * dp);
-        g.fillText(`${e.ground ? "SHIP" : e.boss ? "FLAGSHIP" : AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}`, s.x, s.y - b - 10 * dp);
-        if (i === p.lock) {
+        g.stroke(); g.fillStyle = `rgba(${col},.9)`; if (!e.decor) g.fillRect(s.x - b, s.y + b + 4 * dp, 2 * b * Math.max(0, e.hp / e.max), 2.5 * dp);
+        g.fillText(`${e.carrier ? (e.decor ? "CARRIER · SHADOW" : "CARRIER") : e.ground ? "SHIP" : e.boss ? "FLAGSHIP" : AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}${e.bomber ? " · BOMBER" : ""}`, s.x, s.y - b - 10 * dp);
+        if (i === p.lock && state.tune.era === "jet") {
           const k = p.lockT / CFG.lockTime, locked = k >= 1, d = (b + 9 * dp) * (locked ? 1 : 1.9 - k * 0.9);
           g.strokeStyle = locked ? "rgba(255,209,102,1)" : "rgba(255,209,102,.6)"; g.lineWidth = (locked ? 2.6 : 1.5) * dp;
           g.beginPath(); g.moveTo(s.x, s.y - d); g.lineTo(s.x + d, s.y); g.lineTo(s.x, s.y + d); g.lineTo(s.x - d, s.y); g.closePath(); g.stroke(); g.lineWidth = 1.5 * dp;
           if (locked) { g.fillStyle = "rgba(255,209,102,1)"; g.fillText(p.missiles > 0 ? "LOCK · FIRE" : "NO MISSILE", s.x, s.y + d + 14 * dp); }
-          if (dist < CFG.gunRange) { const t = dist / CFG.bulletSpeed, l = at(proj.point(e.x + e.fx * e.speed * t, e.y + e.fy * e.speed * t, e.z + e.fz * e.speed * t)); g.strokeStyle = `rgba(${HUD},.95)`; g.beginPath(); g.arc(l.x, l.y, 6 * dp, 0, 6.3); g.moveTo(l.x, l.y); g.lineTo(s.x, s.y); g.stroke(); }
+        }
+        if (i === p.lock && dist < CFG.gunRange && !e.decor) {
+          { const t = dist / CFG.bulletSpeed, l = at(proj.point(e.x + e.fx * e.speed * t, e.y + e.fy * e.speed * t, e.z + e.fz * e.speed * t)); g.strokeStyle = `rgba(${HUD},.95)`; g.beginPath(); g.arc(l.x, l.y, 6 * dp, 0, 6.3); g.moveTo(l.x, l.y); g.lineTo(s.x, s.y); g.stroke(); }
         }
       } else {   // arrow on the rim of the screen, pointing at a bandit you can't see
         const a = Math.atan2(-s.cy, s.cx), R = Math.min(W, H) * 0.4, x = cx + Math.cos(a) * R * (W / H > 1 ? 1.4 : 1), y = cy + Math.sin(a) * R;
@@ -102,6 +119,6 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
   for (const e of state.enemies) {
     if (!e.alive) continue;
     const dx = e.x - p.x, dz = e.z - p.z, lx = dx * cyw + dz * syw, lz = -dx * syw + dz * cyw, l = Math.hypot(lx, lz) || 1, k = Math.min(1, 1000 / l) / 1000 * rr;
-    g.fillStyle = e.ground ? "rgba(255,209,102,1)" : e.mode === "attack" ? "rgba(255,77,109,1)" : "rgba(255,150,90,1)"; g.beginPath(); if (e.ground) g.rect(rx + lx * k - 3 * dp, ry + lz * k - 3 * dp, 6 * dp, 6 * dp); else g.arc(rx + lx * k, ry + lz * k, (e.boss ? 5 : 3.2) * dp, 0, 6.3); g.fill();
+    g.fillStyle = e.decor ? "rgba(255,209,102,1)" : e.bomber ? "rgba(255,120,200,1)" : e.ground ? "rgba(255,209,102,1)" : e.mode === "attack" ? "rgba(255,77,109,1)" : "rgba(255,150,90,1)"; g.beginPath(); if (e.ground) g.rect(rx + lx * k - 3 * dp, ry + lz * k - 3 * dp, 6 * dp, 6 * dp); else g.arc(rx + lx * k, ry + lz * k, (e.boss ? 5 : 3.2) * dp, 0, 6.3); g.fill();
   }
 }

@@ -6,6 +6,7 @@ import { drawOverlay } from "./overlay.js";
 import { shouldPublish, snapshot } from "./publish.js";
 import { shouldIgnoreKey, steerFromPointer } from "../input.js";
 import { foldEvents, newRun } from "./progress.js";
+import { setTheatre } from "./terrain.js";
 import { wingmanLine } from "./wingman.js";
 
 const STICK_RADIUS = 70;
@@ -115,9 +116,11 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
         if (e.type === "kill") {
           popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: `+${e.score ?? 100}`, big: e.boss, color: e.boss ? "#ffd166" : e.ace ? "#ff9ab0" : "#f2f6fa" });
           if ((e.boss || state.phase === "won") && !reducedRef.current) slowUntil = now + 1100;
-        } else if (e.type === "pickup") popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: e.kind === "repair" ? "+HULL" : e.kind === "missiles" ? "+2 MSL" : "OVERDRIVE", color: e.kind === "repair" ? "#6ef0a0" : e.kind === "missiles" ? "#ffd166" : "#38e1ff" });
+        } else if (e.type === "pickup") popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: e.kind === "repair" ? "+HULL" : e.kind === "missiles" ? (stateRef.current.tune.bombs ? "+BOMBS" : "+2 MSL") : "OVERDRIVE", color: e.kind === "repair" ? "#6ef0a0" : e.kind === "missiles" ? "#ffd166" : "#38e1ff" });
         audio.play(e.type, { streak: state.streak });
-        if (e.type === "wave") setToast({ text: e.boss ? "FLAGSHIP INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : `WAVE ${e.wave}`, at: now });
+        if (e.type === "wave") setToast({ text: e.boss ? "FLAGSHIP INBOUND" : e.carriers ? "CARRIERS SIGHTED" : e.bombers ? "BOMBERS INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : `WAVE ${e.wave}`, at: now });
+        else if (e.type === "leak") setToast({ text: `BOMBER THROUGH TO ${e.name}`, at: now });
+        else if (e.type === "bombEnd") popups.push({ x: e.x, y: e.y + 10, z: e.z, t: 0, text: e.hit ? "DIRECT HIT" : "MISS", color: e.hit ? "#ffd166" : "#9fb3c8" });
         else if (e.type === "clear") setToast({ text: "SKY CLEAR", at: now });
         else if (e.type === "won") setToast({ text: "MISSION COMPLETE", at: now });
       }
@@ -197,10 +200,17 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     abortRun(stateRef.current); setHud(snapshot(stateRef.current));
   }, []);
   const toggleView = useCallback(() => setChase((value) => !value), []);
+  // show a theatre behind the title or a film; the renderer rebuilds the terrain when it sees the change
+  // and fly that campaign's fighters in the title flyover
+  const preview = useCallback((id, fighter = null) => {
+    const st = stateRef.current; if (st.phase === "playing") return;
+    st.theatre = setTheatre(id);
+    if (st.phase === "title") st.enemies.forEach((e, i) => { e.type = fighter ?? i % 4; });
+  }, []);
   const touch = useRef({
     fire: (on) => { input.current.touchFire = on; },
     boost: (on) => { input.current.touchBoost = on; },
     missile: () => { input.current.missile = true; },
   }).current;
-  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit };
+  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview };
 }

@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { MISSIONS } from "../src/game/missions.js";
-import { filmFor, STORY, STORY_DISCLAIMER } from "../src/game/story.js";
+import { filmFor, STORY, STORY_DISCLAIMERS } from "../src/game/story.js";
 
-test("every campaign mission has a story chapter with complete scenes", () => {
-  assert.equal(STORY.length, MISSIONS.length);
+test("every historical mission has exactly one story chapter with complete scenes; the fictional strait has none", () => {
+  for (const [i, m] of MISSIONS.entries()) {
+    const n = STORY.filter((c) => c.mission === m.id).length;
+    assert.equal(n, m.campaign === "strait" ? 0 : 1, m.id);
+    if (n) assert.equal(STORY.find((c) => c.mission === m.id).campaign, m.campaign);
+    if (m.campaign === "strait") assert.deepEqual(filmFor(i), []);
+  }
   for (const chapter of STORY) {
     assert.ok(chapter.scenes.length >= 2, chapter.name);
     for (const s of chapter.scenes) {
@@ -15,10 +20,12 @@ test("every campaign mission has a story chapter with complete scenes", () => {
   }
 });
 
-test("the first film opens by saying the history is real and the jets are not; others start with their chapter", () => {
-  assert.equal(filmFor(0)[0], STORY_DISCLAIMER);
-  assert.match(STORY_DISCLAIMER.title, /true/);
-  assert.equal(filmFor(1)[0].chapter, STORY[1].chapter);
+test("each campaign's first film opens with its disclaimer; later ones start with their chapter", () => {
+  for (const campaign of ["midway", "britain"]) {
+    const idx = MISSIONS.map((m, i) => (m.campaign === campaign ? i : -1)).filter((i) => i >= 0);
+    assert.equal(filmFor(idx[0])[0], STORY_DISCLAIMERS[campaign]); assert.match(STORY_DISCLAIMERS[campaign].title, /true/);
+    assert.equal(filmFor(idx[1])[0].chapter, "II");
+  }
   assert.deepEqual(filmFor(-1), []); assert.deepEqual(filmFor(99), []);
 });
 
