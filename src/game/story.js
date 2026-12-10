@@ -13,6 +13,10 @@ export const STORY_DISCLAIMER = {
 export const STORY = [
   {
     chapter: "I", name: "The sighting",
+    quiz: [
+      { q: "How did the Americans know an attack on Midway was coming?", options: ["Their intelligence had read enough of the Japanese plan", "A Japanese defector warned them", "Radar on Midway saw the fleet leave Japan"], answer: 0, why: "US intelligence read enough of the plan to set a trap." },
+      { q: "What did the first PBY sighting on 3 June most likely find?", options: ["The four Japanese carriers", "The invasion force, not the carriers", "The US carrier task forces"], answer: 1, why: "The ships 700 miles west were most likely the invasion force; the carriers were still hidden." },
+    ],
     scenes: [
       { time: "May 1942", place: "Pearl Harbor", view: "map", mark: "pearl",
         title: "The Americans knew they were coming.",
@@ -27,6 +31,10 @@ export const STORY = [
   },
   {
     chapter: "II", name: "Midway under attack",
+    quiz: [
+      { q: "When did the first bomb fall on Midway on 4 June?", options: ["05:55", "06:30", "10:25"], answer: 1, why: "The alarm sounded at 05:55 and the first bomb fell at 06:30." },
+      { q: "How many of VMF-221's 27 engaged fighters did not come back?", options: ["5", "15", "27"], answer: 1, why: "Of 27 fighters that engaged, 15 were missing." },
+    ],
     scenes: [
       { time: "4 June · 05:55", place: "Midway atoll", view: "map", mark: "midway",
         title: "The air-raid alarm sounds.",
@@ -38,6 +46,10 @@ export const STORY = [
   },
   {
     chapter: "III", name: "The torpedo squadrons",
+    quiz: [
+      { q: "Of 41 American torpedo planes, how many survived their attacks?", options: ["Six", "Twenty", "Thirty-five"], answer: 0, why: "Only six survived, and they scored no hits." },
+      { q: "What did the torpedo attacks achieve despite scoring no hits?", options: ["They sank Hiryū", "They pulled the Zeros down to low altitude", "They forced the Japanese to retreat at once"], answer: 1, why: "The Zeros came down to the water, leaving the sky above open for the dive bombers." },
+    ],
     scenes: [
       { time: "4 June · 07:00", place: "Task Forces 16 and 17", view: "sea", mark: "us-carriers",
         title: "Three American carriers launch.",
@@ -49,6 +61,10 @@ export const STORY = [
   },
   {
     chapter: "IV", name: "Six minutes",
+    quiz: [
+      { q: "Which ship was the only Japanese carrier left after the 10:20 attack?", options: ["Akagi", "Kaga", "Hiryū"], answer: 2, why: "Akagi, Kaga and Sōryū were wrecked; Hiryū was left." },
+      { q: "Why were the Japanese carriers so vulnerable at that moment?", options: ["Their decks were crowded with armed and fuelled aircraft", "They had run out of fuel", "They were at anchor at Midway"], answer: 0, why: "Armed and fuelled aircraft on deck turned each hit into a fire." },
+    ],
     scenes: [
       { time: "4 June · 10:20", place: "Over the Kidō Butai", view: "sky", mark: "carriers",
         title: "Dive bombers arrive overhead.",
@@ -60,6 +76,10 @@ export const STORY = [
   },
   {
     chapter: "V", name: "Hiryū",
+    quiz: [
+      { q: "Which American carrier did Hiryū's aircraft hit?", options: ["Enterprise", "Hornet", "Yorktown"], answer: 2, why: "Hiryū's two strikes hit Yorktown; her crew abandoned ship at 14:55." },
+      { q: "How many carriers did Japan lose at Midway?", options: ["One", "Two", "Four"], answer: 2, why: "All four carriers were lost, with all 248 of their aircraft." },
+    ],
     scenes: [
       { time: "4 June · 12:00", place: "USS Yorktown", view: "sea", mark: "us-carriers",
         title: "The last carrier strikes back.",
@@ -73,6 +93,10 @@ export const STORY = [
     ],
   },
 ];
+
+// Quick check after a film: two questions answered only from what the film just said.
+export const quizFor = (mission) => STORY[mission]?.quiz ?? [];
+export const QUIZ_XP = 50;   // per correct answer
 
 // The scenes a mission's film shows: the disclaimer first in the first mission, then that mission's chapter.
 export function filmFor(mission) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { filmFor, STORY } from "../game/story.js";
+import { filmFor, QUIZ_XP, quizFor, STORY } from "../game/story.js";
 
 // Chart of the central Pacific: stylised coastlines and the places the story names. Coordinates are illustrative.
 const MARKS = {
@@ -39,49 +39,92 @@ function Chart({ mark }) {
   );
 }
 
+// Two quick questions after the film. Each answer shows why at once; the summary reports the XP earned.
+function Quiz({ mission, onFinish }) {
+  const questions = quizFor(mission);
+  const [k, setK] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [correct, setCorrect] = useState(0);
+  const first = useRef(null);
+  useEffect(() => { first.current?.focus(); }, [k]);
+  if (k >= questions.length) {
+    return (
+      <article className="film-text film-quiz" aria-live="polite">
+        <div className="film-quiz-kicker">QUICK CHECK · DONE</div>
+        <h2 id="film-title">{correct === questions.length ? "Perfect recall." : correct ? "Good. One to remember." : "Worth a second look."}</h2>
+        <p>{correct} of {questions.length} correct{correct ? ` · +${correct * QUIZ_XP} XP` : ""}</p>
+        <button ref={first} type="button" className="film-skip film-quiz-go" onClick={() => onFinish(correct, questions.length)}>Fly the mission →</button>
+      </article>
+    );
+  }
+  const q = questions[k], answered = picked !== null;
+  return (
+    <article className="film-text film-quiz" aria-live="polite">
+      <div className="film-quiz-kicker">QUICK CHECK · {k + 1} / {questions.length}</div>
+      <h2 id="film-title">{q.q}</h2>
+      <div className="film-options" role="group" aria-label="Answers">
+        {q.options.map((o, n) => (
+          <button key={n} ref={n === 0 ? first : null} type="button" disabled={answered}
+            className={`film-option ${answered && n === q.answer ? "is-right" : ""} ${answered && n === picked && n !== q.answer ? "is-wrong" : ""}`}
+            onClick={() => { setPicked(n); if (n === q.answer) setCorrect((c) => c + 1); }}>
+            <span aria-hidden="true">{String.fromCharCode(65 + n)}</span>{o}
+          </button>
+        ))}
+      </div>
+      {answered && <p className="film-why" role="status"><b>{picked === q.answer ? "Right. " : "Not quite. "}</b>{q.why}</p>}
+      {answered && <button type="button" className="film-skip film-quiz-go" onClick={() => { setPicked(null); setK(k + 1); }}>{k + 1 < questions.length ? "Next question" : "See result"} →</button>}
+    </article>
+  );
+}
+
 // Full-screen film shown before a campaign mission. Space / → / Enter / tap: next. ← / Backspace: back. Esc: skip.
 export function StoryFilm({ mission, onDone }) {
   const scenes = filmFor(mission);
   const [i, setI] = useState(0);
   const doneRef = useRef(onDone);
   useEffect(() => { doneRef.current = onDone; }, [onDone]);
-  const next = useCallback(() => setI((k) => { if (k + 1 >= scenes.length) { doneRef.current(); return k; } return k + 1; }), [scenes.length]);
+  const hasQuiz = quizFor(mission).length > 0;
+  const [quiz, setQuiz] = useState(false);
+  const next = useCallback(() => setI((k) => { if (k + 1 >= scenes.length) { if (hasQuiz) setQuiz(true); else doneRef.current(); return k; } return k + 1; }), [scenes.length, hasQuiz]);
   const back = useCallback(() => setI((k) => Math.max(0, k - 1)), []);
   const skipRef = useRef(null);
   useEffect(() => { skipRef.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (e.repeat) return;
+      if (quiz) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); doneRef.current(); } else if (e.key === " ") e.stopPropagation(); return; }
       if (e.key === " " || e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); next(); }
       else if (e.key === "ArrowLeft" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); back(); }
       else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); doneRef.current(); }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [next, back]);
+  }, [next, back, quiz]);
   if (!scenes.length) return null;
   const s = scenes[i], chapter = STORY[mission];
   return (
-    <div className={`film film-${s.view}`} role="dialog" aria-modal="true" aria-labelledby="film-title" onClick={(e) => { if (!e.target.closest("button")) next(); }}>
-      {s.view === "map" && <Chart mark={s.mark} />}
+    <div className={`film film-${quiz ? "map" : s.view}`} role="dialog" aria-modal="true" aria-labelledby="film-title" onClick={(e) => { if (!quiz && !e.target.closest("button")) next(); }}>
+      {(quiz || s.view === "map") && <Chart mark={quiz ? null : s.mark} />}
       <div className="film-grain" aria-hidden="true" />
       <header className="film-top">
-        <div className="film-time" key={`t${i}`}>{s.time}</div>
-        <div className="film-place">{s.place}</div>
+        <div className="film-time" key={quiz ? "tq" : `t${i}`}>{quiz ? "Debrief" : s.time}</div>
+        <div className="film-place">{quiz ? (chapter ? chapter.name : "") : s.place}</div>
       </header>
       <div className="film-chapter">{chapter ? `CHAPTER ${chapter.chapter} · ${chapter.name.toUpperCase()}` : ""}</div>
-      <article className="film-text" key={`s${i}`} aria-live="polite">
-        <h2 id="film-title">{s.title}</h2>
-        <p>{s.body}</p>
-      </article>
-      <footer className="film-foot">
+      {quiz ? <Quiz mission={mission} onFinish={(correct, total) => doneRef.current({ correct, total })} /> : (
+        <article className="film-text" key={`s${i}`} aria-live="polite">
+          <h2 id="film-title">{s.title}</h2>
+          <p>{s.body}</p>
+        </article>
+      )}
+      {!quiz && <footer className="film-foot">
         <button type="button" className="film-back" onClick={back} disabled={i === 0} aria-label="Previous scene">‹</button>
         <ol className="film-progress" aria-label={`Scene ${i + 1} of ${scenes.length}`}>
           {scenes.map((_, k) => <li key={k} className={k === i ? "now" : k < i ? "seen" : ""} />)}
         </ol>
         <span className="film-hint">Tap or press Space to continue</span>
-        <button ref={skipRef} type="button" className="film-skip" onClick={() => doneRef.current()}>{i + 1 >= scenes.length ? "Fly the mission" : "Skip film"} →</button>
-      </footer>
+        <button ref={skipRef} type="button" className="film-skip" onClick={() => (i + 1 >= scenes.length && hasQuiz ? setQuiz(true) : doneRef.current())}>{i + 1 >= scenes.length ? (hasQuiz ? "Quick check" : "Fly the mission") : "Skip film"} →</button>
+      </footer>}
     </div>
   );
 }
