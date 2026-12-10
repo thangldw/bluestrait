@@ -45,7 +45,7 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 
 ## Story films
 
-`story.js` holds one chapter per campaign mission (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the opening disclaimer to the first film. `src/ui/StoryFilm.jsx` renders the film as a modal over the live title flyover; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
+`story.js` holds one chapter per campaign mission (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the opening disclaimer to the first film. Each chapter also has a two-question `quiz` (`quizFor`); `StoryFilm` shows it after the last scene and reports `{ correct, total }` to `App.endFilm`, which keeps the best score per chapter in `strait-quiz`, grants `QUIZ_XP` only for improvements, and awards the `historian` medal when every chapter is perfect. `src/ui/StoryFilm.jsx` renders the film as a modal over the live title flyover; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
 
 ## Planned
 
