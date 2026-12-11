@@ -579,6 +579,12 @@ export function createWorld(canvas) {
     sP.set([x, y, z], i * 3); sV.set([vx, vy, vz], i * 3); sLife[i] = sMax[i] = life; sSize0[i] = size; sGrow[i] = grow; sA0[i] = alpha; sCol.set(col, i * 3); };
   const emit = (rate, dt) => Math.random() < rate * dt;
   const jit = (k) => (Math.random() - 0.5) * k;
+  // damage smoke: d 0..1 runs from thin pale wisps to a thick, dark, long-lived plume
+  const dmgSmoke = (x, y, z, d, dt) => {
+    if (d <= 0 || !emit(8 + 40 * d, dt)) return;
+    const g = 0.55 - 0.5 * d, s = 0.8 + 2.4 * d;
+    puff(x + jit(1.5), y + jit(1.5), z + jit(1.5), jit(3), 1.5 + 2 * d, jit(3), 0.8 + 2.2 * d, s, 1.5 + 3.5 * d, 0.25 + 0.5 * d, [g, g * 0.97, g * 0.94]);
+  };
 
   // ---------- post: HDR scene, dual-filter bloom, tone map ----------
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null), quadScene = new THREE.Scene(), quadCam = new THREE.Camera(); quad.frustumCulled = false; quadScene.add(quad);
@@ -741,7 +747,7 @@ export function createWorld(canvas) {
         }
         m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank); spin(m, dt); placeShadow(shadows[i + 1], e, e.boss ? 30 : 14);
         if (hurt > 0.75 && emit(30, dt)) puff(e.x - e.fx * 3, e.y - e.fy * 3, e.z - e.fz * 3, jit(2), 1, jit(2), 0.3, 1.4, 2.5, 0.9, [3.2, 1.3, 0.35]);
-        if (hurt > 0.45 && emit(26 * hurt, dt)) puff(e.x - e.fx * 4 + jit(1.5), e.y - e.fy * 4 + jit(1.5), e.z - e.fz * 4 + jit(1.5), jit(3), 2, jit(3), 1.6, 1.6, 3.2, 0.55 * hurt, hurt > 0.75 ? [0.04, 0.035, 0.03] : [0.3, 0.3, 0.32]);
+        dmgSmoke(e.x - e.fx * 4, e.y - e.fy * 4, e.z - e.fz * 4, (hurt - 0.2) / 0.8, dt);
         v.set(e.x - e.fx * 2.6, e.y - e.fy * 2.6, e.z - e.fz * 2.6); if (!tr.live) { tr.live = true; tr.reset(v); } tr.push(v);
       });
       state.missiles.forEach((m, i) => { const tr = missileTrails[i], bm = bombMeshes[i]; bm.visible = m.alive && m.bomb;
@@ -766,7 +772,7 @@ export function createWorld(canvas) {
         const rl = Math.hypot(p.fz, p.fx) || 1, sx = -p.fz / rl, sz = p.fx / rl, hullK = p.hull / state.tune.hull;
         if (view.boost && emit(40, dt)) for (const side of [1, -1]) puff(p.x - p.fx * 3 + sx * 5.2 * side, p.y - p.fy * 3, p.z - p.fz * 3 + sz * 5.2 * side, 0, 0, 0, 0.7, 0.5, 1.6, 0.35, [0.9, 0.93, 0.97]);
         if (hullK < 0.25 && emit(35, dt)) puff(p.x - p.fx * 5 + jit(0.6), p.y - p.fy * 5, p.z - p.fz * 5 + jit(0.6), jit(2), 1, jit(2), 0.35, 1.2, 2.5, 0.9, [3.2, 1.3, 0.35]);   // flames
-        if (hullK < 0.4 && emit(30 * (1 - hullK), dt)) puff(p.x - p.fx * 6 + jit(1), p.y - p.fy * 6 + jit(1), p.z - p.fz * 6 + jit(1), jit(3), 2, jit(3), 1.4, 1.4, 3, 0.5, [0.08, 0.075, 0.07]);
+        dmgSmoke(p.x - p.fx * 6, p.y - p.fy * 6, p.z - p.fz * 6, (0.75 - hullK) / 0.75, dt);
       }
       state.pickups.forEach((k, i) => {
         const m = pickupMeshes[i]; m.g.visible = k.alive; if (!k.alive) return;
