@@ -42,8 +42,9 @@ function Liveries({ selected, onSelect, xp }) {
         return (
           <button key={l.id} type="button" className="livery" aria-pressed={selected === l.id} disabled={!open} onClick={() => onSelect(l.id)}
             title={open ? l.name : `Unlocks at ${RANKS[l.rank].name}`}>
-            <span className={`swatch swatch-${l.id}`} aria-hidden="true" />
-            <small>{open ? l.name : RANKS[l.rank].name}</small>
+            <span className={`swatch swatch-${l.id}`} aria-hidden="true">{!open && <span className="swatch-lock">🔒</span>}</span>
+            <small>{l.name}</small>
+            {!open && <em className="livery-req">{t("Rank: {name}", { name: tc("ranks", l.rank) || RANKS[l.rank].name })}</em>}
             {!open && <span className="visually-hidden">Locked until rank {RANKS[l.rank].name}</span>}
           </button>
         );
