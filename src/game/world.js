@@ -94,11 +94,6 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.42).translate(0, 0, 0.21), skin2); m.castShadow = true; hinge.add(m);
     g.add(hinge); g.userData.flaps.push({ hinge, side: s });
   }
-  // landing gear: down for the title showcase, folds away once the run starts
-  { const gear = new THREE.Group(), tyre = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14).rotateZ(Math.PI / 2), strut = new THREE.CylinderGeometry(0.06, 0.06, 1, 6);
-    const legs = aircraft.era === "ww2" ? [[1.6, -0.4], [-1.6, -0.4], [0, 3.8]] : [[1.1, 0.6], [-1.1, 0.6], [0, -3.4]];
-    for (const [x, z] of legs) { const l = new THREE.Mesh(strut, dark); l.position.set(x, -0.5, z); const t = new THREE.Mesh(tyre, dark); t.position.set(x, -1.0, z); gear.add(l, t); }
-    gear.position.y = 0.1; gear.visible = !hostile; g.add(gear); g.userData.gear = gear; }
   // propellers: a spinner and two blades that spin, plus a faint disc for the blur
   g.userData.props = [];
   for (const [x, z, r] of aircraft.props || []) {
@@ -732,12 +727,10 @@ export function createWorld(canvas) {
       if (shownAircraft !== state.aircraftId) { shownAircraft = state.aircraftId; playerMeshes.forEach((m, i) => { if (i !== shownAircraft) m.visible = false; }); }
       const title = state.phase === "title";
       const own = playerMeshes[state.aircraftId]; own.visible = (view.chase && playing) || title; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
-      { // surfaces: ailerons follow roll rate; the gear retracts after take-off and drops again on the title
+      { // ailerons follow roll rate
         const rate = dt > 0 ? (p.bank - (own.userData.lastBank ?? p.bank)) / dt : 0; own.userData.lastBank = p.bank;
         own.userData.ail = (own.userData.ail || 0) + (Math.max(-1, Math.min(1, rate * 0.6)) - (own.userData.ail || 0)) * Math.min(1, dt * 8);
-        for (const f of own.userData.flaps) f.hinge.rotation.x = own.userData.ail * 0.45 * f.side;
-        const gr = own.userData.gear, k = gr.scale.y + ((title ? 1 : 0) - gr.scale.y) * Math.min(1, dt * 1.5);
-        gr.scale.set(1, k, 1); gr.visible = k > 0.03; }
+        for (const f of own.userData.flaps) f.hinge.rotation.x = own.userData.ail * 0.45 * f.side; }
       for (const m of playerMeshes) if (m !== own) m.visible = false;
       if (playing) placeShadow(shadows[0], p, 14); else shadows[0].visible = false;
       // vortices show while pulling hard (bank) or boosting; positions come from the posed mesh's wingtips
