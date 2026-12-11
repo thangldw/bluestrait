@@ -85,6 +85,20 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
     add(new THREE.CylinderGeometry(r, r * 0.85, 0.7, 12).rotateX(Math.PI / 2).translate(x, 0.12, z), dark);
     if (glow) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: hostile ? lin(2.6, 0.7, 0.3) : lin(0.9, 1.5, 2.6), blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(x, 0.1, z + 0.5); f.scale.setScalar(1.1); g.add(f); }
   }
+  // ailerons: a hinged strip on each wing's trailing edge, swung by roll rate in the render loop
+  g.userData.flaps = [];
+  for (const s of [1, -1]) {
+    const w = aircraft.wing, xs = w.map((q) => q[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const zt = Math.max(...w.filter((q) => q[0] > x0 + (x1 - x0) * 0.4).map((q) => q[1]));   // trailing edge toward the tip
+    const len = (x1 - x0) * 0.5, hinge = new THREE.Group(); hinge.position.set(s * (x0 + (x1 - x0) * 0.68), 0.02, zt - 0.05);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.42).translate(0, 0, 0.21), skin2); m.castShadow = true; hinge.add(m);
+    g.add(hinge); g.userData.flaps.push({ hinge, side: s });
+  }
+  // landing gear: down for the title showcase, folds away once the run starts
+  { const gear = new THREE.Group(), tyre = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14).rotateZ(Math.PI / 2), strut = new THREE.CylinderGeometry(0.06, 0.06, 1, 6);
+    const legs = aircraft.era === "ww2" ? [[1.6, -0.4], [-1.6, -0.4], [0, 3.8]] : [[1.1, 0.6], [-1.1, 0.6], [0, -3.4]];
+    for (const [x, z] of legs) { const l = new THREE.Mesh(strut, dark); l.position.set(x, -0.5, z); const t = new THREE.Mesh(tyre, dark); t.position.set(x, -1.0, z); gear.add(l, t); }
+    gear.position.y = 0.1; gear.visible = !hostile; g.add(gear); g.userData.gear = gear; }
   // propellers: a spinner and two blades that spin, plus a faint disc for the blur
   g.userData.props = [];
   for (const [x, z, r] of aircraft.props || []) {
@@ -718,6 +732,12 @@ export function createWorld(canvas) {
       if (shownAircraft !== state.aircraftId) { shownAircraft = state.aircraftId; playerMeshes.forEach((m, i) => { if (i !== shownAircraft) m.visible = false; }); }
       const title = state.phase === "title";
       const own = playerMeshes[state.aircraftId]; own.visible = (view.chase && playing) || title; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
+      { // surfaces: ailerons follow roll rate; the gear retracts after take-off and drops again on the title
+        const rate = dt > 0 ? (p.bank - (own.userData.lastBank ?? p.bank)) / dt : 0; own.userData.lastBank = p.bank;
+        own.userData.ail = (own.userData.ail || 0) + (Math.max(-1, Math.min(1, rate * 0.6)) - (own.userData.ail || 0)) * Math.min(1, dt * 8);
+        for (const f of own.userData.flaps) f.hinge.rotation.x = own.userData.ail * 0.45 * f.side;
+        const gr = own.userData.gear, k = gr.scale.y + ((title ? 1 : 0) - gr.scale.y) * Math.min(1, dt * 1.5);
+        gr.scale.set(1, k, 1); gr.visible = k > 0.03; }
       for (const m of playerMeshes) if (m !== own) m.visible = false;
       if (playing) placeShadow(shadows[0], p, 14); else shadows[0].visible = false;
       // vortices show while pulling hard (bank) or boosting; positions come from the posed mesh's wingtips

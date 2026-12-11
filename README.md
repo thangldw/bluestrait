@@ -71,6 +71,7 @@ Requires Node.js 22.12+ or 24 and the committed lockfile.
 npm ci
 npm run dev    # Vite dev server
 npm test       # builds first, then node --test tests/*.test.mjs
+npm run smoke  # local UI smoke test (Playwright + Chrome) against `vite preview --port 4173 --outDir dist/client`; set PLAYWRIGHT_MODULE / CHROME if not on the default path
 npm run build  # vite build + Sites hosting bundle in dist/
 ```
 
