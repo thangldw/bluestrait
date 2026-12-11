@@ -16,10 +16,12 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
   g.clearRect(0, 0, W, H);
   if (state.phase === "title") return;
   const p = state.player, playing = state.phase === "playing";
+  // era styling: WW2 amber reflector sight and dial gauges, jets green, the future a cyan hologram
+  const era = state.tune?.era, ww2 = era === "ww2", future = era === "future", HC = ww2 ? "255,196,120" : future ? "120,225,255" : HUD;
   const at = (s) => ({ x: s.x * dp, y: s.y * dp, on: s.on, cx: s.cx, cy: s.cy });
   const text = (px, weight = 600) => { g.font = `${weight} ${px * dp}px ${FONT}`; };
   g.lineWidth = 1.5 * dp; g.textAlign = "center"; g.textBaseline = "middle"; text(13);
-  g.shadowColor = "rgba(0,12,10,.85)"; g.shadowBlur = 4 * dp;   // dark edge so the symbology reads against bright sky
+  g.shadowColor = future ? "rgba(56,200,255,.8)" : "rgba(0,12,10,.85)"; g.shadowBlur = (future ? 9 : 4) * dp;   // dark edge so the symbology reads against bright sky
   if (playing) {
     // pickups: a coloured diamond and what it gives, only while on screen
     for (const k of state.pickups) {
@@ -31,9 +33,9 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
       text(11, 700); g.fillText(PICKUP_LABEL[k.kind], s.x, s.y + r + 9 * dp); text(13);
     }
     // pitch ladder: lines of constant elevation ahead of the nose, so they tilt and slide exactly as the horizon does
-    g.strokeStyle = `rgba(${HUD},.75)`; g.fillStyle = `rgba(${HUD},.9)`;
+    g.strokeStyle = `rgba(${HC},.75)`; g.fillStyle = `rgba(${HC},.9)`;
     const dirAt = (yaw, el) => at(proj.dir(Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)));
-    for (let a = -60; a <= 60; a += 10) {
+    for (let a = -60; a <= 60 && !ww2; a += 10) {
       const el = a * Math.PI / 180, wide = a === 0 ? 0.2 : 0.075, gap = a === 0 ? 0.05 : 0.028;
       const p1 = dirAt(p.yaw - wide, el), p2 = dirAt(p.yaw - gap, el), p3 = dirAt(p.yaw + gap, el), p4 = dirAt(p.yaw + wide, el);
       if (!(p2.on || p3.on) || Math.hypot(p2.x - cx, p2.y - cy) > H * 0.34) continue;
@@ -42,15 +44,26 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
     }
     g.setLineDash([]);
     const bs = view.chase ? at(proj.point(p.x + p.fx * 600, p.y + p.fy * 600, p.z + p.fz * 600)) : { x: cx, y: cy };   // where the guns point
-    g.strokeStyle = `rgba(${HUD},.95)`; g.beginPath(); g.arc(bs.x, bs.y, 3 * dp, 0, 6.3);
+    g.strokeStyle = `rgba(${HC},.95)`; g.beginPath(); g.arc(bs.x, bs.y, 3 * dp, 0, 6.3);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) { g.moveTo(bs.x + dx * 9 * dp, bs.y + dy * 9 * dp); g.lineTo(bs.x + dx * 22 * dp, bs.y + dy * 22 * dp); }
     g.stroke();
+    if (ww2) {   // reflector gunsight: a ring with range dots around the gun line
+      const R = 58 * dp; g.beginPath(); g.arc(bs.x, bs.y, R, 0, 6.3); g.moveTo(bs.x + R * 0.45, bs.y); g.arc(bs.x, bs.y, R * 0.45, 0, 6.3); g.stroke();
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.arc(bs.x + Math.cos(a) * R, bs.y + Math.sin(a) * R, 2 * dp, 0, 6.3); g.fill(); }
+    }
+    if (future) { g.strokeStyle = `rgba(${HC},.35)`; g.beginPath(); g.arc(bs.x, bs.y, 34 * dp, -0.6, 0.6); g.moveTo(bs.x - 34 * dp * Math.cos(0.6), bs.y - 34 * dp * Math.sin(0.6)); g.arc(bs.x, bs.y, 34 * dp, Math.PI - 0.6, Math.PI + 0.6); g.stroke(); g.strokeStyle = `rgba(${HC},.95)`; }
     // heading tape
     const hdg = ((p.yaw * 180 / Math.PI) % 360 + 360) % 360, ty = H * 0.15, ppd = 7 * dp;
     for (let k = Math.ceil((hdg - 32) / 10) * 10; k <= hdg + 32; k += 10) { const x = cx + (k - hdg) * ppd; g.beginPath(); g.moveTo(x, ty); g.lineTo(x, ty + 7 * dp); g.stroke(); g.fillText(String(((k % 360) + 360) % 360).padStart(3, "0"), x, ty - 10 * dp); }
     g.beginPath(); g.moveTo(cx, ty + 16 * dp); g.lineTo(cx - 5 * dp, ty + 24 * dp); g.lineTo(cx + 5 * dp, ty + 24 * dp); g.closePath(); g.stroke();
     // speed and height
-    const box = (x, label, value, hot) => { g.strokeStyle = g.fillStyle = `rgba(${hot ? "255,209,102" : HUD},.92)`; g.strokeRect(x - 38 * dp, cy - 14 * dp, 76 * dp, 28 * dp); text(17, 700); g.fillText(value, x, cy + dp); text(11); g.fillText(label, x, cy - 24 * dp); text(13); };
+    const dial = (x, label, value, frac, hot) => {   // WW2 needle gauge
+      const r = 30 * dp; g.strokeStyle = g.fillStyle = `rgba(${hot ? "255,120,90" : HC},.92)`; g.beginPath(); g.arc(x, cy, r, 0, 6.3); g.stroke();
+      for (let k = 0; k <= 10; k++) { const a = -Math.PI * 1.25 + k * Math.PI * 0.25; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.82, cy + Math.sin(a) * r * 0.82); g.lineTo(x + Math.cos(a) * r, cy + Math.sin(a) * r); g.stroke(); }
+      const a = -Math.PI * 1.25 + clamp(frac, 0, 1) * Math.PI * 2.5; g.lineWidth = 2.4 * dp; g.beginPath(); g.moveTo(x, cy); g.lineTo(x + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.78); g.stroke(); g.lineWidth = 1.5 * dp;
+      text(11); g.fillText(label, x, cy - r - 10 * dp); text(14, 700); g.fillText(value, x, cy + r + 12 * dp); text(13);
+    };
+    const box = ww2 ? (x, label, value, hot) => dial(x, label, value, label === "FT" ? Number(value) / 20000 : Number(value) / 500, hot) : (x, label, value, hot) => { g.strokeStyle = g.fillStyle = `rgba(${hot ? "255,209,102" : HUD},.92)`; g.strokeRect(x - 38 * dp, cy - 14 * dp, 76 * dp, 28 * dp); text(17, 700); g.fillText(value, x, cy + dp); text(11); g.fillText(label, x, cy - 24 * dp); text(13); };
     box(cx - Math.min(W * 0.3, 330 * dp), view.boost ? "KT · BURNER" : "KT", String(Math.round(p.speed * 4.6)), view.boost);
     box(cx + Math.min(W * 0.3, 330 * dp), "FT", String(Math.round(p.y * 3.2) * 10), p.y < CFG.minAltitude + 30);
     // what the mission is defending: a blue square over the target, with how many bombers have got through
@@ -84,7 +97,7 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
           if (locked) { g.fillStyle = "rgba(255,209,102,1)"; g.fillText(p.missiles > 0 ? "LOCK · FIRE" : "NO MISSILE", s.x, s.y + d + 14 * dp); }
         }
         if (i === p.lock && dist < CFG.gunRange && !e.decor) {
-          { const t = dist / CFG.bulletSpeed, l = at(proj.point(e.x + e.fx * e.speed * t, e.y + e.fy * e.speed * t, e.z + e.fz * e.speed * t)); g.strokeStyle = `rgba(${HUD},.95)`; g.beginPath(); g.arc(l.x, l.y, 6 * dp, 0, 6.3); g.moveTo(l.x, l.y); g.lineTo(s.x, s.y); g.stroke(); }
+          { const t = dist / CFG.bulletSpeed, l = at(proj.point(e.x + e.fx * e.speed * t, e.y + e.fy * e.speed * t, e.z + e.fz * e.speed * t)); g.strokeStyle = `rgba(${HC},.95)`; g.beginPath(); g.arc(l.x, l.y, 6 * dp, 0, 6.3); g.moveTo(l.x, l.y); g.lineTo(s.x, s.y); g.stroke(); }
         }
       } else {   // arrow on the rim of the screen, pointing at a bandit you can't see
         const a = Math.atan2(-s.cy, s.cx), R = Math.min(W, H) * 0.4, x = cx + Math.cos(a) * R * (W / H > 1 ? 1.4 : 1), y = cy + Math.sin(a) * R;
@@ -110,7 +123,8 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
     g.strokeStyle = "rgba(150,190,220,.3)"; g.lineWidth = 1.5 * dp; g.beginPath(); shield(); g.stroke();
   }
   // scope, nose up
-  const rr = Math.min(H * 0.064, 62 * dp), rx = cx, ry = H - rr - 10 * dp;
+  // portrait phones: the touch buttons own the bottom right, so the scope moves to the bottom left
+  const portrait = H > W * 1.2, rr = portrait ? Math.min(W * 0.16, 62 * dp) : Math.min(H * 0.064, 62 * dp), rx = portrait ? rr + 18 * dp : cx, ry = H - rr - (portrait ? 18 : 10) * dp;
   g.lineWidth = 1.5 * dp; g.fillStyle = "rgba(4,16,22,.92)"; g.beginPath(); g.arc(rx, ry, rr + 6 * dp, 0, 6.3); g.fill();
   g.strokeStyle = "rgba(56,225,255,.55)"; g.beginPath(); g.arc(rx, ry, rr + 6 * dp, 0, 6.3); g.stroke();
   g.strokeStyle = "rgba(56,225,255,.22)"; g.beginPath(); g.arc(rx, ry, rr, 0, 6.3); g.moveTo(rx + rr * 0.5, ry); g.arc(rx, ry, rr * 0.5, 0, 6.3); g.moveTo(rx, ry - rr); g.lineTo(rx, ry + rr); g.moveTo(rx - rr, ry); g.lineTo(rx + rr, ry); g.stroke();

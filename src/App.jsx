@@ -46,6 +46,16 @@ export function App() {
   const overlayRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(() => readStore("strait-reduced-motion", "false") === "true");
   // graphics quality: phones start on Medium, computers on High
+  const [showFps, setShowFps] = useState(() => readStore("strait-fps", "false") === "true");
+  useEffect(() => { writeStore("strait-fps", showFps); }, [showFps]);
+  const fpsRef = useRef(null);
+  useEffect(() => {   // frames counted over half a second, written straight to the badge
+    if (!showFps) return undefined;
+    let frame = 0, n = 0, t0 = performance.now();
+    const tick = (now) => { n++; if (now - t0 >= 500) { if (fpsRef.current) fpsRef.current.textContent = `${Math.round(n * 1000 / (now - t0))} FPS`; n = 0; t0 = now; } frame = requestAnimationFrame(tick); };
+    frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
+  }, [showFps]);
+  const [hangarView, setHangarView] = useState(false);
   const [quality, setQuality] = useState(() => { const q = readStore("strait-quality", ""); return ["low", "medium", "high", "ultra"].includes(q) ? q : typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "medium" : "high"; });
   useEffect(() => { writeStore("strait-quality", quality); }, [quality]);
   const [soundEnabled, setSoundEnabled] = useState(() => readStore("strait-sound", "true") !== "false");
@@ -94,7 +104,7 @@ export function App() {
   const [logbook, setLogbook] = useState(() => { try { return cleanLogbook(JSON.parse(readStore("strait-logbook", "[]"))); } catch { return []; } });
   const [logbookOpen, setLogbookOpen] = useState(false);
   const contractsToday = contracts.day === today ? contracts : cleanContracts(null, today);
-  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality });
+  const { uiSound, hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality, titleShift: hangarView && typeof innerWidth === "number" && innerWidth >= 1200 ? 0.22 : 0 });
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };   // no upgrades: the Daily Sortie is the same for everyone
   const begin = () => {
     setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission, null, workshop); };
@@ -190,9 +200,11 @@ export function App() {
   }, [toggleView, start, flying, mission, hud.phase, paused, setPaused, storyEnabled]);   // eslint-disable-line react-hooks/exhaustive-deps -- begin() reads these
 
   return (
-    <main className={`game phase-${hud.phase} ${paused ? "is-paused" : ""} ${film ? "film-on" : ""} ${reducedMotion ? "reduced-motion" : ""} ${replaying ? "replaying" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- delegated menu click sound only
+    <main onClickCapture={(e) => { if (hud.phase !== "playing" && e.target.closest?.("button, [role=tab], select")) uiSound(); }} className={`game era-${hud.era || "jet"} phase-${hud.phase} ${paused ? "is-paused" : ""} ${film ? "film-on" : ""} ${reducedMotion ? "reduced-motion" : ""} ${replaying ? "replaying" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
+      {showFps && <div className="fps-badge" ref={fpsRef} aria-hidden="true">– FPS</div>}
       {film && <StoryFilm mission={film.mission} onDone={endFilm} narrate={narration} />}
       <Logbook ids={logbook} open={logbookOpen} onClose={() => setLogbookOpen(false)} />
       {hud.phase === "playing" && <MissionIntro intro={intro} />}
@@ -223,6 +235,9 @@ export function App() {
         onSoundChange={setSoundEnabled}
         onReducedMotionChange={setReducedMotion}
         quality={quality}
+        showFps={showFps}
+        onTabChange={(id) => setHangarView(id === "hangar")}
+        onShowFpsChange={setShowFps}
         onQualityChange={setQuality}
         daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
         reducedMotion={reducedMotion}

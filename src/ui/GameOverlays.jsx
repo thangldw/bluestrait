@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
 import { t, tc } from "../i18n.js";
 import { CAMPAIGNS, MISSIONS, campaignOf, missionsOf } from "../game/missions.js";
@@ -73,7 +74,7 @@ function Missions({ campaign, mission, onChange, isUnlocked, stars }) {
       {missionsOf(campaign).map((m, k) => {
         const open = isUnlocked(m.index);
         return (
-          <button key={m.id} type="button" className="mission" aria-pressed={mission === m.index} disabled={!open} onClick={() => onChange(m.index)}>
+          <button key={m.id} type="button" className={`mission${(stars?.[m.index] ?? 0) > 0 ? " cleared" : ""}`} aria-pressed={mission === m.index} disabled={!open} onClick={() => onChange(m.index)}>
             <small>{open ? t("MISSION {n}", { n: k + 1 }) : t("LOCKED")}</small><b>{m.name}</b>
             {open && <span className="stars" aria-label={`${stars?.[m.index] ?? 0} of 3 stars`}>{[0, 1, 2].map((j) => <i key={j} className={j < (stars?.[m.index] ?? 0) ? "on" : ""}>★</i>)}</span>}
           </button>
@@ -90,7 +91,7 @@ function Missions({ campaign, mission, onChange, isUnlocked, stars }) {
 
 const REASONS = { target: (name) => t("Too many bombers reached {name}", { name }) };
 
-function Settings({ quality, onQualityChange, narration, onNarrationChange, lang, onLangChange, langs, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
+function Settings({ showFps, onShowFpsChange, quality, onQualityChange, narration, onNarrationChange, lang, onLangChange, langs, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
   return (
     <div className="settings">
       <label><input type="checkbox" checked={soundEnabled} onChange={(e) => onSoundChange(e.target.checked)} /> {t("Sound")}</label>
@@ -98,12 +99,14 @@ function Settings({ quality, onQualityChange, narration, onNarrationChange, lang
       {onNarrationChange && <label><input type="checkbox" checked={narration} onChange={(e) => onNarrationChange(e.target.checked)} /> {t("Narration")}</label>}
       {onQualityChange && <label className="lang-pick">{t("Graphics")} <select value={quality} onChange={(e) => onQualityChange(e.target.value)}>{["low", "medium", "high", "ultra"].map((q) => <option key={q} value={q}>{t(q[0].toUpperCase() + q.slice(1))}</option>)}</select></label>}
       {langs && <label className="lang-pick">{t("Language")} <select value={lang} onChange={(e) => onLangChange(e.target.value)}>{langs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
+      {onShowFpsChange && <label><input type="checkbox" checked={showFps} onChange={(e) => onShowFpsChange(e.target.checked)} /> {t("FPS counter")}</label>}
       <label><input type="checkbox" checked={reducedMotion} onChange={(e) => onReducedMotionChange(e.target.checked)} /> {t("Reduced motion")}</label>
     </div>
   );
 }
 
-export function GameOverlays({ quality, onQualityChange, narration, onNarrationChange, onReplay, workshop, onBuyPart, lang, onLangChange, langs, contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
+export function GameOverlays({ onTabChange, showFps, onShowFpsChange, quality, onQualityChange, narration, onNarrationChange, onReplay, workshop, onBuyPart, lang, onLangChange, langs, contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
+  const [tab, setTab] = useState("fly");
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const camp = CAMPAIGNS.find((c) => c.id === campaign) || CAMPAIGNS[0];
@@ -115,7 +118,7 @@ export function GameOverlays({ quality, onQualityChange, narration, onNarrationC
   const goalName = MISSIONS[hud.mission]?.goal?.target?.name;
   return (
     <div className="overlay">
-      <div className="sheet">
+      <div className={`sheet tab-${ended ? "all" : tab}`}>
         {ended ? (
           <>
             <div className="eyebrow">{won ? `${t("MISSION COMPLETE")} · ${MISSIONS[hud.mission].name.toUpperCase()}` : daily?.result ? `${t("DAILY SORTIE")} · ${(tc("mods", modifierFor(daily.result.day).id)?.[0] || modifierFor(daily.result.day).name).toUpperCase()}` : hud.reason === "target" ? t("MISSION FAILED") : t("SHOT DOWN")}{daily?.result?.newBest ? ` · ${t("TODAY'S BEST")}` : newBest ? ` · ${t("NEW BEST")}` : ""}</div>
@@ -137,16 +140,23 @@ export function GameOverlays({ quality, onQualityChange, narration, onNarrationC
             <p>{campaign === "strait" ? t("Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.") : `${tc("blurbs", camp.id) || camp.blurb} ${t("Each mission opens with a short film of what really happened, then you fly it.")}`}</p>
           </>
         )}
-        {daily && onFlyDaily && <DailyCard day={daily.day} view={daily.view} onFly={onFlyDaily} />}
-        {profile && <PilotPanel profile={profile} lastRun={ended ? lastRun : null} />}
-        {contracts && daily && <ContractsCard day={daily.day} record={contracts} logCount={logCount} logTotal={AIRCRAFT.length} onOpenLogbook={onOpenLogbook} />}
-        <Campaigns campaign={campaign} onChange={onCampaignChange} />
-        <Missions campaign={campaign} mission={mission} onChange={onMissionChange} isUnlocked={isUnlocked} stars={stars} />
-        <p className="brief">{brief}{hasFilm && onWatchStory && <> <button type="button" className="link-btn" onClick={onWatchStory}>{t("Watch the story ›")}</button></>}</p>
-        {workshop && onBuyPart && <Workshop shop={workshop} onBuy={onBuyPart} />}
-        <Hangar selected={aircraftId} onSelect={onAircraftChange} roster={roster} locked={aircraftLocked} />
-        {profile && onLiveryChange && <Liveries selected={livery} onSelect={onLiveryChange} xp={profile.xp} />}
-        {touchUi ? (
+        {!ended && (
+          <nav className="title-tabs" aria-label={t("Menu")}>
+            {[["fly", "✈️", t("Campaigns")], ["hangar", "🛠️", t("Hangar")], ["pilot", "🎖️", t("Profile")]].map(([id, icon, label]) => (
+              <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); onTabChange?.(id); }}><span aria-hidden="true">{icon}</span> {label}</button>
+            ))}
+          </nav>
+        )}
+        {(ended || tab === "pilot") && daily && onFlyDaily && <DailyCard day={daily.day} view={daily.view} onFly={onFlyDaily} />}
+        {(ended || tab === "pilot") && profile && <PilotPanel profile={profile} lastRun={ended ? lastRun : null} />}
+        {(ended || tab === "pilot") && contracts && daily && <ContractsCard day={daily.day} record={contracts} logCount={logCount} logTotal={AIRCRAFT.length} onOpenLogbook={onOpenLogbook} />}
+        {(ended || tab === "fly") && <Campaigns campaign={campaign} onChange={onCampaignChange} />}
+        {(ended || tab === "fly") && <Missions campaign={campaign} mission={mission} onChange={onMissionChange} isUnlocked={isUnlocked} stars={stars} />}
+        {(ended || tab === "fly") && <p className="brief">{brief}{hasFilm && onWatchStory && <> <button type="button" className="link-btn" onClick={onWatchStory}>{t("Watch the story ›")}</button></>}</p>}
+        {(ended || tab === "hangar") && workshop && onBuyPart && <Workshop shop={workshop} onBuy={onBuyPart} />}
+        {(ended || tab !== "pilot") && <Hangar selected={aircraftId} onSelect={onAircraftChange} roster={roster} locked={aircraftLocked} />}
+        {(ended || tab === "hangar") && profile && onLiveryChange && <Liveries selected={livery} onSelect={onLiveryChange} xp={profile.xp} />}
+        {(ended || tab === "pilot") && (touchUi ? (
           <div className="keys">
             <span><kbd>{t("Left thumb")}</kbd>{t("drag to steer")}</span>
             <span><kbd>{t("Guns")}</kbd>{t("fire on their own on target")}</span>
@@ -163,9 +173,9 @@ export function GameOverlays({ quality, onQualityChange, narration, onNarrationC
           <span><kbd>Esc</kbd>{t("pause")}</span>
           <span><kbd>{t("Gamepad")}</kbd>{t("stick · A/RT guns · B/RB missile · LT burner · Start pause")}</span>
         </div>
-        )}
+        ))}
         <div className="foot">
-          <Settings quality={quality} onQualityChange={onQualityChange} narration={narration} onNarrationChange={onNarrationChange} lang={lang} onLangChange={onLangChange} langs={langs} soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
+          <Settings showFps={showFps} onShowFpsChange={onShowFpsChange} quality={quality} onQualityChange={onQualityChange} narration={narration} onNarrationChange={onNarrationChange} lang={lang} onLangChange={onLangChange} langs={langs} soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
           {ended && onReplay && <button type="button" className="ghost replay-btn" onClick={onReplay}>🎬 {t("Replay last kill")}</button>}
           <button type="button" className="go" onClick={onStart}>{won && mission !== hud.mission ? t("Next mission") : over || won ? t("Fly again") : t("Take off")}</button>
         </div>

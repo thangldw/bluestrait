@@ -52,6 +52,7 @@ export function createFlightAudio() {
     return { out, roarF, roarG, whine, whineG, prop, propG, lfo };
   }
   const effects = {
+    ui() { const t = ctx.currentTime; tone("triangle", 1320, t, 0.002, 0.06, 0.05, 5000, false); tone("sine", 1980, t + 0.03, 0.002, 0.05, 0.03, 5000, false); },
     gun() {
       const t = ctx.currentTime;
       if (era === "ww2" || era === "korea") { hiss(t, 0.07, 0.11, "bandpass", 900); tone("square", 95, t, 0.002, 0.07, 0.06, 900, false); return; }   // heavy machine guns: every round, deeper
