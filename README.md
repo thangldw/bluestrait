@@ -1,8 +1,12 @@
 # Blue Strait
 
-Browser air-combat game built with React, Three.js and Vite. Play: <https://thangldw.github.io/bluestrait/>
+A browser air-combat game built with React, Three.js and Vite: ten campaigns from 1940 to 2099, Ace Duels, daily challenges and short story films about the real battles behind each historical mission. Runs offline as a PWA, in English, Vietnamese and Japanese.
 
-Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on the title screen. In every campaign but the fictional strait, each mission is harder than the one before: enemy aircraft get more hull (+12 % per mission), a little more speed and open fire sooner.
+**Play:** https://thangldw.github.io/bluestrait/
+
+## Campaigns
+
+Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on the title screen. In every campaign except the fictional strait, each mission is harder than the one before: enemy aircraft get more hull (+12% per mission), a little more speed, and open fire sooner.
 
 | Campaign | Where | You fly | Against |
 |---|---|---|---|
@@ -17,40 +21,33 @@ Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on
 | **Neon Skyline** (fiction, 2099) | New Kaigan, a sea city of neon-lit towers | Valkyrie X-9, Kitsune | Wasp drones, Hive carriers |
 | **Battle of Britain** (summer 1940) | The Channel: Kent fields and hedgerows, chalk cliffs, Chain Home masts, a fighter airfield, the Thames and London, France on the horizon | Spitfire, Hurricane | Bf 109s, Ju 87 Stukas, Do 17s, He 111s |
 
-- **Missions that follow the history**: each historical mission plays out what its film describes. *The Sighting* means shadowing the carrier force for 40 s; *Midway Under Attack* means stopping the Vals before they reach the atoll; *The Torpedo Squadrons* means staying low for 45 s with Zeros on you; *Six Minutes* and *Hiryū* mean dive-bombing carriers in the Dauntless (a yellow ring shows where a bomb would land; two hits sink a carrier, guns barely scratch one); the Battle of Britain missions defend the convoy, the radar, the airfields and then London from bomber streams with fighter escort. If more bombers reach the target than the mission allows, the mission is lost.
-- **Flying by era**: 1940s piston aircraft fly at about 70 % of modern jet speed with spinning propellers and guns only; Korean War jets at 85 %, guns only; 1972 jets at 95 % with two heat-seekers; the 2080s fighters at 112 % with four missiles. Bombers hold course for their target (torpedo bombers and strafing Fw 190s come in low) and have rear gunners; escorts dogfight.
-- **Fiction is labelled**: Aurora Front and Neon Skyline open with "This story is fiction." Where records disagree (Korean War kill claims, B-52 losses over Hanoi), the films give both sides' figures.
-- **Campaign progress**: winning a mission unlocks the next one in that campaign. Each win is rated 1–3 stars by how much hull you have left, and only your best rating per mission is kept.
-- **Story films**: before each historical mission there is a short interactive film of what really happened that day, with timestamps, a chart of the Pacific or the Channel, serif captions and film grain over a sepia view of that theatre. Press Space or tap to go on, ← to go back, Esc to skip. The last scene leads straight into the mission. You can turn the films off on the title screen, and **Watch the story** under a mission's brief replays its film. The history is real; the flying is simplified.
-- **Today's contracts**: three small goals a day (for example "Shoot down 15 aircraft", "Stop 6 bombers", "Win a mission with 3 stars"), the same for every player, filled in across any runs. Each is worth +150 XP, and finishing all three opens Pip's gift (+300 XP).
-- **Sound**: every aircraft has an engine voice: pistons chug with the propeller, jets roar and whine, the 2080s fighters sing. Machine guns, bomb whistles, splashes, crash thuds and air-raid alarms are all synthesised.
-- **Shot-down aircraft fall**: a wreck spins and burns all the way down, then splashes into the sea or explodes on the ground; debris flies out of each kill.
-- **Photo mode**: pause and choose 📸 Save photo for a PNG of the 3D view without the HUD.
-- **Offline and installable**: a service worker caches the game, so it runs without a connection and can be added to a phone's home screen.
-- **Languages**: English, Tiếng Việt and 日本語 for everything: interface, mission briefs, the story films, ranks, medals and the Daily Sortie twists (picked from the browser, changeable on the title).
-- **Narration**: the films are read aloud by the browser's speech synthesis, in the chosen language when the device has a voice for it (toggle on the title).
-- **Workshop**: every run's XP also pays credits 🔩; spend them on five levels each of Engine (+4% speed), Armour (+8% hull) and Guns (+8% damage), for every aircraft. Daily Sorties ignore upgrades so they stay fair.
-- **Ace Duels**: a tenth tab with one-on-one fights against ten invented, named aces, one per era and theatre, each tougher than the last.
-- **Kill-cam**: after a run, 🎬 Replay last kill plays the last few seconds before your final kill again in slow motion.
-- **Time of day**: missions fly at the hour they happened: dawn over Kure, dusk for Black Saturday and Hiryū, night over Hanoi in December 1972, and moonlit fiction skies with stars and, over the polar ice, an aurora.
-- **Little touches**: a mission title card slides in as you take off, results count up and the stars pop in one by one, damaged aircraft trail flames, and the title screen orbits the aircraft you picked.
-- **World detail**: a rolling sea swell, ship wakes, shockwave rings, trees on the hills, runway markings, city lights and searchlights at night, and clouds you can fly through (fuller on Ultra).
-- **Graphics quality**: Low, Medium, High or Ultra on the title (phones start on Medium). High and Ultra add real shadow maps on aircraft, ships and buildings.
-- **Title menu** in three tabs (Campaigns, Hangar, Profile); in the Hangar on wide screens the panel steps aside so the rotating aircraft fills the view. Missions show as a route whose legs turn gold as you clear them.
-- **Era cockpits**: WW2 flies with an amber reflector ring sight and needle gauges, jets keep the green HUD, the future era gets a cyan hologram. The picture is graded per era too (warm film, cool steel, neon), with a speed blur at full burner and a lens flare toward the sun.
-- **Feel**: menu click sounds, quiet title music, vibration on hits (phones, off with Reduced motion), bigger touch buttons and a portrait layout with the radar on the left. An optional FPS counter is in Settings.
-- **Look**: PBR aircraft with national markings and spinning propellers, contact shadows, wingtip vortices, lit cumulus clouds, height fog, a sky-reflecting sea, and an adaptive render resolution that aims for 60 fps.
-- **Pilot's logbook**: an album of all 31 aircraft. Each type you fly or shoot down is added as a card with its colours and role; the rest stay dark shapes marked "???". Open it from the contracts card on the title.
-- **Daily Sortie**: one Survival run a day with a twist that changes daily and is the same for every player: Aces High, Glass Cannon, Crystal Rain, Flak Alley or Swarm. The title shows today's twist, your best score today and your day streak 🔥 (days in a row with at least one Daily Sortie).
-- **Survival**: waves keep coming and get harder each time. Your best score is saved.
-- **Pickups**: aces, ships, the flagship and every third kill drop a crystal. Fly through it to get whatever you need most at that moment: repair, two more missiles, or overdrive (gun damage doubled for 8 s).
-- **Pilot record**: every run adds XP (score ÷ 10) toward seven ranks, Cadet to Legend. Ten medals (Rampage, Crown Breaker, Untouched, Fox Three, …) unlock the moment you earn one and show on the title screen.
-- **Pip, your wingman**: a round little bird pilot who chats over the radio on wave starts, ace kills, streaks, low hull, pickups and the end of a mission.
-- **Liveries**: Sakura, Mint soda, Sunny side, Lagoon, Midnight and Aurora paint schemes, which unlock as your rank goes up. Pick one under the hangar.
-- **Feedback in flight**: floating score numbers, streak callouts (DOUBLE KILL → LEGENDARY), and a short slow-motion beat when the flagship falls or a mission ends.
-- **Pause**: press `Esc` / `P`, or the gamepad's Start. A run also pauses on its own when you switch tabs or windows.
+Aurora Front and Neon Skyline open with "This story is fiction." Where records disagree (Korean War kill claims, B-52 losses over Hanoi), the films give both sides' figures.
 
-Progress, stars, rank, medals, livery, Daily Sortie streak, best score and settings are saved in the browser (`localStorage`) only. There is no account, backend or leaderboard.
+## Features
+
+**Missions and flying**
+- Historical missions play out what happened: shadowing a carrier force at Midway, stopping dive bombers before they reach the atoll, staying low with the torpedo squadrons, dive-bombing carriers in the Dauntless, defending convoys, radar, airfields and London in the Battle of Britain. Let too many bombers through and the mission is lost.
+- Aircraft fly by era: 1940s pistons at about 70% of modern jet speed with guns only, Korean War jets at 85% with guns only, 1972 jets at 95% with two heat-seekers, 2080s fighters at 112% with four missiles. Bombers hold course with rear gunners while escorts dogfight.
+- Missions fly at the hour they happened (dawn, dusk, night), with era cockpits: an amber reflector sight for WW2, a green HUD for jets, a cyan hologram for the future.
+- Survival mode, a Daily Sortie with a daily twist that is the same for every player, and Ace Duels against ten named aces.
+- Crystal pickups (repair, missiles or overdrive), Pip the wingman on the radio, kill-cam replay of your last kill, and photo mode.
+
+**Progression**
+- Campaign unlocks and 1–3 stars per mission; XP toward seven pilot ranks and ten medals.
+- Three daily contracts (+150 XP each, +300 XP for all three), a Daily Sortie streak, and a pilot's logbook of all 31 aircraft.
+- Workshop: credits from XP buy Engine, Armour and Guns upgrades per aircraft (ignored in Daily Sorties).
+- Liveries that unlock with rank.
+
+**Story films**
+- A short interactive film before each historical mission, with timestamps, a chart of the theatre, captions and narration through the browser's speech synthesis. `Space`/tap to advance, `←` to go back, `Esc` to skip; films can be turned off and replayed from the mission brief.
+
+**Presentation and platform**
+- PBR aircraft with national markings, per-theatre terrain and sea, clouds you can fly through, wrecks that fall and burn, and Low/Medium/High/Ultra quality (shadow maps on High and Ultra) with adaptive resolution aiming for 60 fps.
+- Synthesised engine sounds, guns, bombs and alarms (no audio files), title music and optional vibration.
+- Mouse/keyboard, touch and gamepad; Reduced motion setting; an optional FPS counter.
+- Installable and playable offline (service worker). English, Tiếng Việt and 日本語 throughout, picked from the browser and changeable on the title.
+
+All progress and settings are saved in `localStorage` only. There is no account, backend or leaderboard.
 
 ## Controls
 
@@ -72,9 +69,12 @@ Requires Node.js 22.12+ or 24 and the committed lockfile.
 
 ```bash
 npm ci
-npm test       # builds first, then runs node --test tests/*.test.mjs
-npm run dev
+npm run dev    # Vite dev server
+npm test       # builds first, then node --test tests/*.test.mjs
+npm run build  # vite build + Sites hosting bundle in dist/
 ```
+
+The simulation (`src/game/`) is pure and deterministic and runs without a browser; the renderer (`world.js`) never writes game state. The build injects a strict Content Security Policy, so fonts are self-hosted through `@fontsource`. Layers, storage keys and how to add aircraft or missions are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Release
 
@@ -82,9 +82,9 @@ npm run dev
 npm run deploy
 ```
 
-This runs the test/build gate, then publishes `dist/client` to the `gh-pages` branch, which GitHub Pages serves. Keep `gh-pages`; it is the deployment branch. Once it is published, check that the live page loads the new `assets/index-*.js`. A change that only touches dependencies can build to an identical artifact, in which case no new `gh-pages` commit is made.
+This runs the test and build gate, then publishes `dist/client` to the `gh-pages` branch, which GitHub Pages serves. Keep `gh-pages`; it is the deployment branch. After publishing, check that the live page loads the new `assets/index-*.js`. A dependency-only change can build to an identical artifact, in which case no new `gh-pages` commit is made.
 
-How the code is organised: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The build also produces a second hosting target (`worker/index.js` and `.openai/hosting.json` copied into `dist/` by `scripts/prepare-sites-build.mjs`).
 
 ## Story sources
 
