@@ -241,7 +241,11 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .livery:hover:not(:disabled) { transform: translateY(-2px); }
 .livery[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .livery[aria-pressed="true"] small { color: var(--ink); }
-.livery:disabled { cursor: not-allowed; opacity: 0.45; filter: grayscale(0.7); }
+/* locked paints keep their colours, with a lock and the rank that unlocks them */
+.livery:disabled { cursor: not-allowed; opacity: 0.8; }
+.livery .swatch { position: relative; }
+.swatch-lock { position: absolute; right: -4px; bottom: -4px; font-size: 13px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.livery-req { font: 600 10px var(--display); font-style: normal; letter-spacing: 0.06em; color: var(--gold); }
 .livery:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
 .swatch-factory { background: linear-gradient(135deg, #5b6470 0 55%, #3f4650 55%); }
