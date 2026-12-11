@@ -61,7 +61,10 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   const audioRef = useRef(null);
   const [paused, setPausedState] = useState(false);
   const pausedRef = useRef(false);
-  const shotRef = useRef(null);   // a pending photo request: called with a PNG data URL after the next frame
+  const shotRef = useRef(null);
+  const recRef = useRef({ frames: [], lastKill: -1 }), replayRef = useRef(null);
+  const [replaying, setReplaying] = useState(false);
+  const state0 = () => stateRef.current;   // a pending photo request: called with a PNG data URL after the next frame
   const setPaused = useCallback((value) => {
     const next = Boolean(value) && stateRef.current.phase === "playing";
     pausedRef.current = next; setPausedState(next);
@@ -88,6 +91,25 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
 
     let frame = 0, previous = performance.now(), published = null, lastPublish = 0, intensity = 0, slowUntil = 0, radioAt = -1e9, wasLow = false;
     const popups = [];
+    // kill-cam: the last ~8 s of every run are kept (player, enemies, live bullets and the kill/hit events of each frame)
+    const rec = recRef.current, deadBullets = state0().bullets.map(() => ({ alive: false })), deadMissiles = state0().missiles.map(() => ({ alive: false })), deadPickups = state0().pickups.map(() => ({ alive: false }));
+    const capture = (state, events) => {
+      const ev = events.filter((e) => e.type === "kill" || e.type === "hit" || e.type === "bombEnd");
+      rec.frames.push({ t: state.t, p: { ...state.player }, e: state.enemies.map((e) => ({ ...e })), b: state.bullets.map((b, i) => (b.alive ? { ...b, i } : null)).filter(Boolean), ev });
+      if (ev.some((e) => e.type === "kill")) rec.lastKill = rec.frames.length - 1;
+      if (rec.frames.length > 480) { rec.frames.shift(); rec.lastKill--; }
+    };
+    const replayFrame = (dt) => {
+      const r = replayRef.current, f0 = Math.floor(r.i); r.i += dt * 60 * r.speed;
+      const fi = Math.min(r.frames.length - 1, Math.floor(r.i)), f = r.frames[fi], evs = [];
+      for (let k = f0 + 1; k <= fi; k++) evs.push(...r.frames[k].ev);
+      const bullets = deadBullets.map(() => ({ alive: false })); for (const b of f.b) bullets[b.i] = b;
+      const rs = { ...stateRef.current, phase: "playing", t: f.t, player: f.p, enemies: f.e, bullets, missiles: deadMissiles, pickups: deadPickups };
+      for (const e of evs) audio.play(e.type, { hit: e.hit, big: e.boss });
+      world.render(rs, evs, { chase: true, boost: false }, dt * r.speed);
+      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      if (fi >= r.frames.length - 1) { replayRef.current = null; setReplaying(false); }
+    };
     const tick = (now) => {
       // a short slow-motion beat after the flagship falls or a mission is won
       const dt = Math.min(0.05, (now - previous) / 1000) * (now < slowUntil ? 0.3 : 1); previous = now;
@@ -95,6 +117,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
       const pad = typeof navigator !== "undefined" && navigator.getGamepads ? Array.from(navigator.getGamepads()).find((q) => q && q.connected) : null;
       const padIn = pad ? readPad(pad, io.padPrev || {}) : null;
       if (padIn) { io.padPrev = padIn.now; if (padIn.start) onPadRef.current?.("start"); if (padIn.view) onPadRef.current?.("view"); }
+      if (replayRef.current) { audio.setEngine({ on: false }); replayFrame(Math.min(0.05, (now - previous) / 1000)); previous = now; frame = requestAnimationFrame(tick); return; }
       if (pausedRef.current) {
         audio.setEngine({ on: false });
         // a photo taken from the pause menu: draw the paused frame once more, then read it back
@@ -110,6 +133,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
       const boost = keys.has("shift") || io.touchBoost || Boolean(padIn?.now.boost);
       const { events } = stepGame(state, { ix: steer.ix, iy: steer.iy, fire: io.fire || io.touchFire || keys.has(" ") || Boolean(padIn?.now.fire), boost, missile: io.missile || Boolean(padIn?.missile) }, dt);
       io.missile = false;
+      if (state.phase === "playing" || events.some((e) => e.type === "won" || e.type === "over")) capture(state, events);
       const streakCall = foldEvents(runRef.current, events);
       if (streakCall) setCallout({ text: streakCall, at: now });
       if (events.length) {
@@ -195,14 +219,15 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   useEffect(() => { worldRef.current?.setLivery(livery); }, [livery]);
   useEffect(() => { audioRef.current?.setEnabled(soundEnabled); }, [soundEnabled]);
 
-  const start = useCallback((aircraftId, mission = -1, daily = null) => {
+  const start = useCallback((aircraftId, mission = -1, daily = null, upgrades = null) => {
     audioRef.current?.unlock();
     input.current.keys.clear(); Object.assign(input.current, { fire: false, missile: false, touchFire: false, touchBoost: false, stick: null });
     pausedRef.current = false; setPausedState(false);
     // a Daily Sortie re-seeds the simulation so every player meets the same opening that day
     if (daily) stateRef.current.seed = daily.seed;
-    startRun(stateRef.current, aircraftId, mission, daily ? daily.mod : null);
+    startRun(stateRef.current, aircraftId, mission, daily ? daily.mod : null, upgrades);
     runRef.current = newRun(stateRef.current.mission); setCallout({ text: "", at: 0 });
+    recRef.current.frames.length = 0; recRef.current.lastKill = -1; replayRef.current = null; setReplaying(false);
     setHud(snapshot(stateRef.current));
   }, []);
   const quit = useCallback(() => {
@@ -224,5 +249,12 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     missile: () => { input.current.missile = true; },
   }).current;
   const takePhoto = useCallback((cb) => { shotRef.current = cb; }, []);
-  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto };
+  // replay the last kill of the run at 0.6x: from about 4 s before it to 1.5 s after
+  const canReplay = () => recRef.current.lastKill >= 0;
+  const replay = useCallback(() => {
+    const rec = recRef.current; if (rec.lastKill < 0) return;
+    replayRef.current = { frames: rec.frames.slice(Math.max(0, rec.lastKill - 240), rec.lastKill + 90), i: 0, speed: 0.6 }; setReplaying(true);
+  }, []);
+  const stopReplay = useCallback(() => { replayRef.current = null; setReplaying(false); }, []);
+  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay };
 }

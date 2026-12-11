@@ -440,3 +440,32 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 @keyframes intro-fade { 0%, 100% { opacity: 0; transform: translate(-50%, 0); } 8%, 85% { opacity: 1; transform: translate(-50%, 0); } }
 .lang-pick select { margin-left: 6px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; }
 .lang-pick select option { color: #0b1424; }
+
+/* workshop: three upgrade cards with level pips */
+.workshop { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(255, 209, 102, 0.08), rgba(56, 225, 255, 0.05)); }
+.workshop header { display: flex; justify-content: space-between; align-items: center; }
+.workshop header small { font: 600 11px var(--display); letter-spacing: 0.16em; color: var(--dim); }
+.credits { font: 700 14px var(--display); color: var(--gold); }
+.parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.part { display: grid; gap: 3px; justify-items: start; text-align: left; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--ink); cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.part:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--gold); }
+.part:disabled { cursor: default; opacity: 0.7; }
+.part:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.part-icon { font-size: 20px; }
+.part b { font: 700 15px var(--display); }
+.part small { font-size: 11px; color: var(--dim); }
+.part .pips { display: flex; gap: 3px; }
+.part .pips i { width: 14px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); }
+.part .pips i.on { background: var(--gold); box-shadow: 0 0 6px rgba(255, 209, 102, 0.6); }
+.part-cost { font: 700 12px var(--display); color: var(--gold); }
+@media (max-width: 560px) { .parts { grid-template-columns: 1fr; } }
+.reduced-motion .part, .reduced-motion .part:hover { transition: none; transform: none; }
+
+/* kill-cam replay: the results sheet steps aside, a REC-style badge shows instead */
+.replaying .overlay, .replaying .hud, .replaying .toast { display: none; }
+.replay-badge { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 14px; align-items: center; padding: 8px 10px 8px 16px; border-radius: 999px;
+  background: rgba(8, 14, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.18); font: 700 13px var(--display); letter-spacing: 0.16em; color: #ff5c7a; }
+.replay-badge span { animation: rec-blink 1s steps(2) infinite; }
+.replay-badge button { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; letter-spacing: 0.08em; cursor: pointer; }
+@keyframes rec-blink { 50% { opacity: 0.35; } }
+.reduced-motion .replay-badge span { animation: none; }

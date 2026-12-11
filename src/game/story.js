@@ -386,6 +386,7 @@ export function filmFor(mission) {
   const chapter = chapterFor(mission);
   if (!chapter) return [];
   const first = missionsOf(chapter.campaign)[0]?.index === mission;
-  return [...(first ? [STORY_DISCLAIMERS[chapter.campaign]] : []), ...chapter.scenes.map((s) => ({ ...s, chapter: chapter.chapter, chapterName: chapter.name }))];
+  // `key` lets the interface find a scene's translation (i18n.js tc("scenes") / tc("disclaimers"))
+  return [...(first ? [{ ...STORY_DISCLAIMERS[chapter.campaign], key: `disc:${chapter.campaign}` }] : []), ...chapter.scenes.map((s, k) => ({ ...s, key: `${chapter.mission}#${k}`, chapter: chapter.chapter, chapterName: chapter.name }))];
 }
 export { chapterFor };

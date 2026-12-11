@@ -112,9 +112,19 @@ test("every historical mission runs to an end under a crude autopilot without th
 });
 
 test("every campaign but the strait's has five missions in play order, and later missions field tougher enemies", () => {
-  for (const c of CAMPAIGNS) assert.equal(missionsOf(c.id).length, 5, c.id);
+  for (const c of CAMPAIGNS) assert.equal(missionsOf(c.id).length, c.id === "duels" ? 10 : 5, c.id);
   const [first, , , , last] = missionsOf("hanoi");
   assert.deepEqual(missionsOf("hanoi").map((m) => m.id), ["hanoi-first-night", "hanoi-20-december", "hanoi-yen-vien", "hanoi-26-december", "hanoi-27-december"]);
   const hp = (i) => { const s = startRun(createGameState(1), 14, i); spawn(s); return Math.max(...s.enemies.filter((e) => e.alive && !e.bomber).map((e) => e.max)); };
   assert.ok(hp(last.index) > hp(first.index));
+});
+
+test("an Ace Duel is one named, tough ace in the mission's own theatre and aircraft; upgrades make the player tougher and faster", () => {
+  const i = MISSIONS.findIndex((m) => m.id === "duel-hanoi"), s = startRun(createGameState(3), 14, i); spawn(s);
+  const aces = s.enemies.filter((e) => e.alive);
+  assert.equal(aces.length, 1); assert.equal(aces[0].name, "SHOWTIME"); assert.equal(aces[0].type, 15); assert.ok(aces[0].max > 200);
+  assert.equal(s.theatre, "delta"); assert.equal(s.timeOfDay, "night");
+  const base = startRun(createGameState(3), 0, 0).tune, up = startRun(createGameState(3), 0, 0, null, { engine: 5, armor: 5, guns: 5 }).tune;
+  assert.ok(up.speed > base.speed && up.hull > base.hull && up.gunDmg > base.gunDmg);
+  assert.equal(startRun(createGameState(3), 0, 0, null, { engine: 99 }).tune.speed, startRun(createGameState(3), 0, 0, null, { engine: 5 }).tune.speed);
 });

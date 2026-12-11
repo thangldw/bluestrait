@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { t } from "../i18n.js";
+import { getLang, t, tc } from "../i18n.js";
 import { chapterFor, filmFor } from "../game/story.js";
 
 // Charts of the central Pacific and of the Channel: stylised coastlines and the places the story names. Coordinates are illustrative.
@@ -60,7 +60,20 @@ function Chart({ mark, campaign }) {
 }
 
 // Full-screen film shown before a campaign mission. Space / → / Enter / tap: next. ← / Backspace: back. Esc: skip.
-export function StoryFilm({ mission, onDone }) {
+// Narration: the browser's own speech synthesis reads each scene, in the interface language when a voice for it exists.
+const VOICE_LANG = { en: "en-US", vi: "vi-VN", ja: "ja-JP" };
+function speak(text, lang) {
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text), want = VOICE_LANG[lang] || "en-US";
+  const voice = synth.getVoices().find((v) => v.lang === want) || synth.getVoices().find((v) => v.lang?.startsWith(want.slice(0, 2)));
+  u.lang = voice?.lang || want; if (voice) u.voice = voice; u.rate = 0.95; u.pitch = 0.95;
+  synth.speak(u);
+}
+const hush = () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); };
+
+export function StoryFilm({ mission, onDone, narrate = false }) {
   const scenes = filmFor(mission);
   const [i, setI] = useState(0);
   const doneRef = useRef(onDone);
@@ -81,7 +94,12 @@ export function StoryFilm({ mission, onDone }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [next, back]);
   if (!scenes.length) return null;
-  const s = scenes[i], chapter = chapterFor(mission);
+  const raw = scenes[i], chapter = chapterFor(mission);
+  // the scene in the interface language when a translation exists
+  const tr = raw && (raw.key?.startsWith("disc:") ? tc("disclaimers", raw.key.slice(5)) : tc("scenes", raw.key));
+  const s = raw && (tr ? { ...raw, title: tr[0], body: tr[1] } : raw);
+  useEffect(() => { if (narrate && s) speak(`${s.title} ${s.body}`, getLang()); }, [narrate, s?.title, s?.body]);
+  useEffect(() => hush, []);
   return (
     <div className={`film film-${s.view}`} role="dialog" aria-modal="true" aria-labelledby="film-title" onClick={(e) => { if (!e.target.closest("button")) next(); }}>
       {s.view === "map" && <Chart mark={s.mark} campaign={chapter?.campaign} />}

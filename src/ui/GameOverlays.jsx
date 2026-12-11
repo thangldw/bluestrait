@@ -1,5 +1,5 @@
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
-import { t } from "../i18n.js";
+import { t, tc } from "../i18n.js";
 import { CAMPAIGNS, MISSIONS, campaignOf, missionsOf } from "../game/missions.js";
 import { PilotPanel } from "./PilotPanel.jsx";
 import { LIVERIES, liveryUnlocked } from "../game/liveries.js";
@@ -8,6 +8,7 @@ import { Pip } from "./Pip.jsx";
 import { DailyCard } from "./DailyCard.jsx";
 import { ContractsCard } from "./ContractsCard.jsx";
 import { CountUp } from "./CountUp.jsx";
+import { Workshop } from "./Workshop.jsx";
 import { modifierFor } from "../game/daily.js";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
@@ -51,7 +52,7 @@ function Liveries({ selected, onSelect, xp }) {
   );
 }
 
-export const EMBLEM = { strait: "🏝️", midway: "⚓", britain: "🛡️", pearl: "🌺", kure: "🌸", bodenplatte: "❄️", korea: "⛰️", hanoi: "⭐", aurora: "🌌", neon: "🌃" };
+export const EMBLEM = { strait: "🏝️", midway: "⚓", britain: "🛡️", pearl: "🌺", kure: "🌸", bodenplatte: "❄️", korea: "⛰️", hanoi: "⭐", aurora: "🌌", neon: "🌃", duels: "⚔️" };
 
 function Campaigns({ campaign, onChange }) {
   return (
@@ -88,36 +89,37 @@ function Missions({ campaign, mission, onChange, isUnlocked, stars }) {
 
 const REASONS = { target: (name) => t("Too many bombers reached {name}", { name }) };
 
-function Settings({ lang, onLangChange, langs, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
+function Settings({ narration, onNarrationChange, lang, onLangChange, langs, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
   return (
     <div className="settings">
       <label><input type="checkbox" checked={soundEnabled} onChange={(e) => onSoundChange(e.target.checked)} /> {t("Sound")}</label>
       {onStoryChange && <label><input type="checkbox" checked={storyEnabled} onChange={(e) => onStoryChange(e.target.checked)} /> {t("Story films")}</label>}
+      {onNarrationChange && <label><input type="checkbox" checked={narration} onChange={(e) => onNarrationChange(e.target.checked)} /> {t("Narration")}</label>}
       {langs && <label className="lang-pick">{t("Language")} <select value={lang} onChange={(e) => onLangChange(e.target.value)}>{langs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       <label><input type="checkbox" checked={reducedMotion} onChange={(e) => onReducedMotionChange(e.target.checked)} /> {t("Reduced motion")}</label>
     </div>
   );
 }
 
-export function GameOverlays({ lang, onLangChange, langs, contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
+export function GameOverlays({ narration, onNarrationChange, onReplay, workshop, onBuyPart, lang, onLangChange, langs, contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const camp = CAMPAIGNS.find((c) => c.id === campaign) || CAMPAIGNS[0];
-  const brief = MISSIONS[mission]?.brief ?? t("Waves keep coming and get harder. How long can you hold the strait?");
+  const brief = (MISSIONS[mission] && (tc("briefs", MISSIONS[mission].id) || MISSIONS[mission].brief)) ?? t("Waves keep coming and get harder. How long can you hold the strait?");
   const list = won ? missionsOf(campaignOf(hud.mission).id) : [], finale = won && list[list.length - 1]?.index === hud.mission;
   const FINALE = { strait: "The strait is yours", midway: "The tide turns in the Pacific", britain: "The few held the sky", pearl: "Oahu fought back",
     kure: "The 343rd held the sky", bodenplatte: "The last great raid is broken", korea: "MiG Alley is yours", hanoi: "The sky over Hanoi held",
-    aurora: "The ice is quiet again", neon: "New Kaigan shines on" };
+    aurora: "The ice is quiet again", neon: "New Kaigan shines on", duels: "Ace of aces" };
   const goalName = MISSIONS[hud.mission]?.goal?.target?.name;
   return (
     <div className="overlay">
       <div className="sheet">
         {ended ? (
           <>
-            <div className="eyebrow">{won ? `${t("MISSION COMPLETE")} · ${MISSIONS[hud.mission].name.toUpperCase()}` : daily?.result ? `${t("DAILY SORTIE")} · ${modifierFor(daily.result.day).name.toUpperCase()}` : hud.reason === "target" ? t("MISSION FAILED") : t("SHOT DOWN")}{daily?.result?.newBest ? ` · ${t("TODAY'S BEST")}` : newBest ? ` · ${t("NEW BEST")}` : ""}</div>
+            <div className="eyebrow">{won ? `${t("MISSION COMPLETE")} · ${MISSIONS[hud.mission].name.toUpperCase()}` : daily?.result ? `${t("DAILY SORTIE")} · ${(tc("mods", modifierFor(daily.result.day).id)?.[0] || modifierFor(daily.result.day).name).toUpperCase()}` : hud.reason === "target" ? t("MISSION FAILED") : t("SHOT DOWN")}{daily?.result?.newBest ? ` · ${t("TODAY'S BEST")}` : newBest ? ` · ${t("NEW BEST")}` : ""}</div>
             {daily?.result && <p className="daily-result">🔥 {daily.result.streak}-day streak · today's best {daily.result.best.toLocaleString("en-US")}</p>}
             {won && <div className="stars big" aria-label={`${hud.stars} of 3 stars`}>{[0, 1, 2].map((k) => <i key={k} className={k < hud.stars ? "on" : ""}>★</i>)}</div>}
-            <h2>{finale ? FINALE[campaignOf(hud.mission).id] : over && hud.reason === "target" ? REASONS.target(goalName) : t(hud.kills === 1 ? "{n} target down" : "{n} targets down", { n: hud.kills })}</h2>
+            <h2>{finale ? tc("finales", campaignOf(hud.mission).id) || FINALE[campaignOf(hud.mission).id] : over && hud.reason === "target" ? REASONS.target(goalName) : t(hud.kills === 1 ? "{n} target down" : "{n} targets down", { n: hud.kills })}</h2>
             <div className="results">
               <div><small>{t("SCORE")}</small><b><CountUp value={hud.score} reduced={reducedMotion} /></b></div>
               <div><small>{t("KILLS")}</small><b><CountUp value={hud.kills} ms={600} reduced={reducedMotion} /></b></div>
@@ -130,7 +132,7 @@ export function GameOverlays({ lang, onLangChange, langs, contracts, logCount, o
             <Pip className="title-pip" />
             <div className="eyebrow">{campaign === "strait" ? t("AIR COMBAT OVER THE STRAIT") : `${camp.name.toUpperCase()} · ${camp.year}`}</div>
             <h1 aria-label="BLUE STRAIT">BLUE <em>STRAIT</em></h1>
-            <p>{campaign === "strait" ? t("Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.") : `${camp.blurb} ${t("Each mission opens with a short film of what really happened, then you fly it.")}`}</p>
+            <p>{campaign === "strait" ? t("Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.") : `${tc("blurbs", camp.id) || camp.blurb} ${t("Each mission opens with a short film of what really happened, then you fly it.")}`}</p>
           </>
         )}
         {daily && onFlyDaily && <DailyCard day={daily.day} view={daily.view} onFly={onFlyDaily} />}
@@ -139,6 +141,7 @@ export function GameOverlays({ lang, onLangChange, langs, contracts, logCount, o
         <Campaigns campaign={campaign} onChange={onCampaignChange} />
         <Missions campaign={campaign} mission={mission} onChange={onMissionChange} isUnlocked={isUnlocked} stars={stars} />
         <p className="brief">{brief}{hasFilm && onWatchStory && <> <button type="button" className="link-btn" onClick={onWatchStory}>{t("Watch the story ›")}</button></>}</p>
+        {workshop && onBuyPart && <Workshop shop={workshop} onBuy={onBuyPart} />}
         <Hangar selected={aircraftId} onSelect={onAircraftChange} roster={roster} locked={aircraftLocked} />
         {profile && onLiveryChange && <Liveries selected={livery} onSelect={onLiveryChange} xp={profile.xp} />}
         {touchUi ? (
@@ -160,7 +163,8 @@ export function GameOverlays({ lang, onLangChange, langs, contracts, logCount, o
         </div>
         )}
         <div className="foot">
-          <Settings lang={lang} onLangChange={onLangChange} langs={langs} soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
+          <Settings narration={narration} onNarrationChange={onNarrationChange} lang={lang} onLangChange={onLangChange} langs={langs} soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
+          {ended && onReplay && <button type="button" className="ghost replay-btn" onClick={onReplay}>🎬 {t("Replay last kill")}</button>}
           <button type="button" className="go" onClick={onStart}>{won && mission !== hud.mission ? t("Next mission") : over || won ? t("Fly again") : t("Take off")}</button>
         </div>
       </div>

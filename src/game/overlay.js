@@ -76,7 +76,7 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
         const b = clamp(2400 / dist, 12, 46) * dp; g.strokeStyle = `rgba(${col},.95)`; g.beginPath();
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(s.x + sx * b, s.y + sy * (b - 7 * dp)); g.lineTo(s.x + sx * b, s.y + sy * b); g.lineTo(s.x + sx * (b - 7 * dp), s.y + sy * b); }
         g.stroke(); g.fillStyle = `rgba(${col},.9)`; if (!e.decor) g.fillRect(s.x - b, s.y + b + 4 * dp, 2 * b * Math.max(0, e.hp / e.max), 2.5 * dp);
-        g.fillText(`${e.carrier ? (e.decor ? "CARRIER · SHADOW" : "CARRIER") : e.ground ? "SHIP" : e.boss ? "FLAGSHIP" : AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}${e.bomber ? " · BOMBER" : ""}`, s.x, s.y - b - 10 * dp);
+        g.fillText(`${e.carrier ? (e.decor ? "CARRIER · SHADOW" : "CARRIER") : e.ground ? "SHIP" : e.boss ? "FLAGSHIP" : e.name ? `${e.name} · ${AIRCRAFT[e.type].name}` : AIRCRAFT[e.type].name} · ${Math.round(dist * 3.2)}${e.ace ? " · ACE" : ""}${e.bomber ? " · BOMBER" : ""}`, s.x, s.y - b - 10 * dp);
         if (i === p.lock && state.tune.radar) {
           const k = p.lockT / CFG.lockTime, locked = k >= 1, d = (b + 9 * dp) * (locked ? 1 : 1.9 - k * 0.9);
           g.strokeStyle = locked ? "rgba(255,209,102,1)" : "rgba(255,209,102,.6)"; g.lineWidth = (locked ? 2.6 : 1.5) * dp;
