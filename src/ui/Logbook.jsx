@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t } from "../i18n.js";
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
 
 const ERA = { ww2: "1940s", korea: "1950s", cold: "1970s", future: "Fiction", undefined: "Modern" };
@@ -10,9 +11,9 @@ export function Logbook({ ids, open, onClose }) {
   return (
     <dialog ref={ref} className="logbook" aria-labelledby="logbook-title" onClose={onClose} onCancel={onClose}>
       <header>
-        <h2 id="logbook-title">Pilot's logbook</h2>
-        <p>{owned.size} of {AIRCRAFT.length} aircraft logged. Fly one or shoot one down to add it.</p>
-        <button type="button" className="logbook-close" onClick={onClose} aria-label="Close logbook">✕</button>
+        <h2 id="logbook-title">{t("Pilot's logbook")}</h2>
+        <p>{t("{n} of {total} aircraft logged. Fly one or shoot one down to add it.", { n: owned.size, total: AIRCRAFT.length })}</p>
+        <button type="button" className="logbook-close" onClick={onClose} aria-label={t("Close logbook")}>✕</button>
       </header>
       <div className="logbook-progress track" aria-hidden="true"><i style={{ width: `${(owned.size / AIRCRAFT.length) * 100}%` }} /></div>
       <ul>

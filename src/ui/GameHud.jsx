@@ -1,4 +1,5 @@
 import { AIRCRAFT } from "../game/aircraft.js";
+import { t } from "../i18n.js";
 import { CFG } from "../game/config.js";
 import { MISSIONS } from "../game/missions.js";
 import { Pip } from "./Pip.jsx";
@@ -15,10 +16,10 @@ function HoldButton({ className, label, onHold }) {
 function TouchControls({ touch, chase, onToggleView, arms }) {
   return (
     <div className="touch-controls">
-      <button type="button" className="touch-view" onClick={onToggleView}>{chase ? "COCKPIT" : "CHASE"}</button>
-      <HoldButton className="touch-boost" label={arms === "MISSILES" ? "BURNER" : "BOOST"} onHold={touch.boost} />
+      <button type="button" className="touch-view" onClick={onToggleView}>{chase ? t("COCKPIT") : t("CHASE")}</button>
+      <HoldButton className="touch-boost" label={arms === "MISSILES" ? t("BURNER") : t("BOOST")} onHold={touch.boost} />
       {arms && <button type="button" className="touch-missile" onPointerDown={(e) => { e.preventDefault(); touch.missile(); }}>{arms === "BOMBS" ? "BOMB" : "MSL"}</button>}
-      <HoldButton className="touch-fire" label="GUNS" onHold={touch.fire} />
+      <HoldButton className="touch-fire" label={t("GUNS")} onHold={touch.fire} />
     </div>
   );
 }
@@ -33,14 +34,14 @@ export function GameHud({ hud, toast, callout, medalToast, radio, chase, touch, 
   return (
     <div className="game-hud">
       <section className="chip hud-score" aria-label="Score">
-        <span>SCORE</span>
+        <span>{t("SCORE")}</span>
         <strong>{hud.score.toLocaleString("en-US")}</strong>
       </section>
 
       <section className="chip hud-wave" aria-label="Wave">
         {mission && <div className="mission-name">{mission.name.toUpperCase()}</div>}
         {!mission && hud.mod && <div className="mission-name">DAILY · {modifierFor(null, hud.mod).name.toUpperCase()}</div>}
-        <div className="row"><span>WAVE {Math.max(1, hud.wave)}{mission ? ` / ${hud.missionWaves}` : ""}</span><span>{hud.hostile} HOSTILE{hud.ships ? ` · ${hud.ships} SHIP${hud.ships > 1 ? "S" : ""}` : ""}</span></div>
+        <div className="row"><span>{t("WAVE")} {Math.max(1, hud.wave)}{mission ? ` / ${hud.missionWaves}` : ""}</span><span>{hud.hostile} {t("HOSTILE")}{hud.ships ? ` · ${hud.ships} SHIP${hud.ships > 1 ? "S" : ""}` : ""}</span></div>
         <div className="track"><i style={{ width: `${cleared}%` }} /></div>
         {goal && (
           <div className={`goal ${goal.type === "target" && goal.done >= goal.of - 1 ? "danger" : ""}`} role="status">
@@ -51,13 +52,13 @@ export function GameHud({ hud, toast, callout, medalToast, radio, chase, touch, 
         {hud.overdrive > 0 && <div className="overdrive" role="status">OVERDRIVE · {hud.overdrive}s</div>}
         {hud.boss >= 0 && (
           <div className="boss" role="progressbar" aria-label="Flagship" aria-valuemin="0" aria-valuemax="100" aria-valuenow={hud.boss}>
-            <span>FLAGSHIP</span><div className="track"><i style={{ width: `${hud.boss}%` }} /></div>
+            <span>{t("FLAGSHIP")}</span><div className="track"><i style={{ width: `${hud.boss}%` }} /></div>
           </div>
         )}
       </section>
 
       <section className="chip hud-kills" aria-label="Kills">
-        <span>KILLS</span>
+        <span>{t("KILLS")}</span>
         <strong>{hud.kills}</strong>
       </section>
 
@@ -79,9 +80,9 @@ export function GameHud({ hud, toast, callout, medalToast, radio, chase, touch, 
       </section>
 
       <section className="chip hud-arms" aria-label={arms ? `${arms.toLowerCase()} ${hud.missiles} of ${armsMax}` : "Guns only"}>
-        <span>{arms || "GUNS ONLY"}</span>
+        <span>{arms ? t(arms) : t("GUNS ONLY")}</span>
         {arms && <div className="pips">{Array.from({ length: armsMax }, (_, k) => <i key={k} className={k < hud.missiles ? "on" : ""} />)}</div>}
-        {!touch && <span className="view-hint">V · {chase ? "COCKPIT" : "CHASE"}</span>}
+        {!touch && <span className="view-hint">V · {chase ? t("COCKPIT") : t("CHASE")}</span>}
       </section>
       {touch && <TouchControls touch={touch} chase={chase} onToggleView={onToggleView} arms={arms} />}
     </div>
