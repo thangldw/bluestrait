@@ -586,14 +586,25 @@ export function createWorld(canvas) {
     fragmentShader: "uniform sampler2D t;uniform vec2 px;uniform float thr;varying vec2 vUv;vec3 s(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;}void main(){vec3 c=(s(0.,0.)*4.+s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))/8.;if(thr>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(thr,thr+.7,l);c=min(c,vec3(14.));}gl_FragColor=vec4(c,1.);}" });
   const upMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, add: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS,
     fragmentShader: "uniform sampler2D t,add;uniform vec2 px;varying vec2 vUv;vec3 s(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;}void main(){vec3 c=(s(-2.,0.)+s(2.,0.)+s(0.,-2.)+s(0.,2.)+2.*(s(-1.,1.)+s(1.,1.)+s(-1.,-1.)+s(1.,-1.)))/12.;gl_FragColor=vec4(c+texture2D(add,vUv).rgb,1.);}" });
-  const finalMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, b: { value: null }, uHull: { value: 1 }, uHit: { value: 0 }, uExp: { value: 1 }, uTime: U.uTime, uCloud: uInCloud, uHaze: U.HAZE, uSunCol: U.uSunCol }, vertexShader: QUAD_VS,
-    fragmentShader: `uniform sampler2D t,b;uniform float uHull,uHit,uTime,uExp,uCloud;uniform vec3 uHaze,uSunCol;varying vec2 vUv;
+  const finalMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, b: { value: null }, uHull: { value: 1 }, uHit: { value: 0 }, uExp: { value: 1 }, uTime: U.uTime, uCloud: uInCloud, uHaze: U.HAZE, uSunCol: U.uSunCol, uBoost: { value: 0 }, uSunS: { value: new THREE.Vector3() }, uGrade: { value: 0 }, uAspect: { value: 1 } }, vertexShader: QUAD_VS,
+    fragmentShader: `uniform sampler2D t,b;uniform float uHull,uHit,uTime,uExp,uCloud,uBoost,uGrade,uAspect;uniform vec3 uHaze,uSunCol,uSunS;varying vec2 vUv;
       float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-      void main(){vec2 d=vUv-.5;vec3 c=(texture2D(t,vUv).rgb+texture2D(b,vUv).rgb*.16)*uExp;
+      void main(){vec2 d=vUv-.5;vec3 c=texture2D(t,vUv).rgb;
+        // speed blur: at full boost the edges of the view smear toward the centre
+        if(uBoost>.01){ float k=uBoost*.035*dot(d,d)*4.; for(int i=1;i<6;i++) c+=texture2D(t,vUv-d*k*float(i)).rgb; c/=6.; }
+        c=(c+texture2D(b,vUv).rgb*.16)*uExp;
+        // lens flare: a soft halo and a row of ghosts on the line from the sun through the centre
+        if(uSunS.z>0.){ vec2 sd=(uSunS.xy-vUv)*vec2(uAspect,1.); float fl=uSunS.z;
+          c+=uSunCol*fl*(.12*exp(-dot(sd,sd)*40.)+.05*smoothstep(.04,0.,abs(length(sd)-.18)));
+          for(int i=1;i<5;i++){ vec2 g=(mix(uSunS.xy,vec2(1.)-uSunS.xy,float(i)*.28)-vUv)*vec2(uAspect,1.); c+=uSunCol*fl*vec3(.5,.7,1.)*.05*smoothstep(.05+.02*float(i),0.,length(g)); } }
         c=mix(c,(uHaze*.6+uSunCol*.35)*(1.05-length(d)*.3),uCloud*.8);   // inside a cloud
         float R=mix(.62,1.3,uHull);c*=mix(.1,1.,smoothstep(R,R-.6,length(d)*1.25))*1.1;c+=vec3(1.,.08,.3)*uHit*(.1+dot(d,d)*2.2);
         c=aces(c);float g=dot(c,vec3(.3,.59,.11));c=clamp(mix(vec3(g),c,1.12),0.,1.);
+        // era grading: 1940s warm film, 1950s-70s cool steel, the future saturated neon
+        if(uGrade>.5&&uGrade<1.5){ c=mix(c,vec3(g*1.08,g*.98,g*.82),.35); c=c*.94+.03; }
+        else if(uGrade>1.5&&uGrade<2.5){ c=mix(c,c*vec3(.94,1.,1.07),.8); }
+        else if(uGrade>2.5){ c=clamp(mix(vec3(g),c,1.3)*vec3(1.02,.98,1.06),0.,1.); }
         gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h21(vUv*917.+fract(uTime)*31.)-.5)*.014,1.);}` });
   let rtScene = null, down = [], up = [], cssW = 1, cssH = 1;
   const LEVELS = 5, pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
@@ -789,6 +800,11 @@ export function createWorld(canvas) {
       for (let i = LEVELS - 2; i >= 0; i--) { upMat.uniforms.t.value = acc.texture; upMat.uniforms.add.value = down[i].texture; upMat.uniforms.px.value.set(1 / acc.width, 1 / acc.height); pass(upMat, up[i]); acc = up[i]; }
       finalMat.uniforms.t.value = rtScene.texture; finalMat.uniforms.b.value = acc.texture;
       finalMat.uniforms.uHull.value = playing ? 0.45 + 0.55 * p.hull / state.tune.hull : 1; finalMat.uniforms.uHit.value = hit; finalMat.uniforms.uExp.value = finalExposure;
+      { const fu = finalMat.uniforms, era = state.tune?.era; fu.uGrade.value = era === "ww2" ? 1 : era === "korea" || era === "cold" ? 2 : era === "future" ? 3 : 0;
+        fu.uBoost.value = reduced ? 0 : boostK; fu.uAspect.value = cssW / cssH;
+        const sp = v.copy(sunDir).multiplyScalar(4000).add(camera.position).project(camera), facing = camera.getWorldDirection(cs).dot(sunDir);
+        const on = facing > 0 && Math.abs(sp.x) < 1.2 && Math.abs(sp.y) < 1.2 && U.uNight.value === 0 && uInCloud.value < 0.5 ? (1 - Math.max(Math.abs(sp.x), Math.abs(sp.y)) / 1.2) : 0;
+        fu.uSunS.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5, on); }
       pass(finalMat, null);
     },
     dispose() {
