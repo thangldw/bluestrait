@@ -44,7 +44,7 @@ function drawPopups(g, size, popups, proj, dt) {
 
 const FLIGHT_KEYS = ["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", " ", "shift", "e", "f"];
 
-export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery }) {
+export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality = "high" }) {
   const stateRef = useRef(null);
   if (!stateRef.current) stateRef.current = createGameState((Math.random() * 0xffffffff) >>> 0);
   const [hud, setHud] = useState(() => snapshot(stateRef.current));
@@ -78,7 +78,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     const canvas = canvasRef.current, overlay = overlayRef.current;
     if (!canvas || !overlay) return undefined;
     const world = createWorld(canvas), audio = createFlightAudio(), g = overlay.getContext("2d");
-    worldRef.current = world; audioRef.current = audio;
+    worldRef.current = world; audioRef.current = audio; world.setQuality(qualityRef.current);
     const size = { width: 1, height: 1, dpr: 1 };
     const resize = () => {
       const bounds = canvas.getBoundingClientRect();
@@ -216,6 +216,8 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   }, [canvasRef, overlayRef, setPaused]);
 
   useEffect(() => { worldRef.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
+  const qualityRef = useRef(quality);
+  useEffect(() => { qualityRef.current = quality; worldRef.current?.setQuality(quality); }, [quality]);
   useEffect(() => { worldRef.current?.setLivery(livery); }, [livery]);
   useEffect(() => { audioRef.current?.setEnabled(soundEnabled); }, [soundEnabled]);
 
