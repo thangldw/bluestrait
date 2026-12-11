@@ -1,0 +1,66 @@
+// Interface language: English, Vietnamese or Japanese. `t("English text", { n: 3 })` returns the translation,
+// falling back to the English text, with {name} placeholders filled in. Mission briefs and the story films stay in English.
+import { readStore, writeStore } from "./storage.js";
+
+export const LANGS = [{ id: "en", name: "English" }, { id: "vi", name: "Tiếng Việt" }, { id: "ja", name: "日本語" }];
+
+const VI = {
+  "Take off": "Cất cánh", "Fly again": "Bay lại", "Next mission": "Màn tiếp theo", "Sound": "Âm thanh", "Story films": "Phim lịch sử", "Reduced motion": "Giảm chuyển động", "Language": "Ngôn ngữ",
+  "SCORE": "ĐIỂM", "KILLS": "HẠ", "WAVE": "ĐỢT", "BEST": "KỶ LỤC", "ENDLESS": "VÔ TẬN", "Survival": "Sinh tồn", "LOCKED": "KHÓA", "MISSION {n}": "MÀN {n}",
+  "Watch the story ›": "Xem phim ›", "MISSION COMPLETE": "HOÀN THÀNH", "MISSION FAILED": "THẤT BẠI", "SHOT DOWN": "BỊ BẮN RƠI", "NEW BEST": "KỶ LỤC MỚI", "TODAY'S BEST": "KỶ LỤC HÔM NAY",
+  "{n} targets down": "Hạ {n} mục tiêu", "{n} target down": "Hạ {n} mục tiêu", "Too many bombers reached {name}": "Quá nhiều máy bay ném bom tới {name}",
+  "Waves keep coming and get harder. How long can you hold the strait?": "Từng đợt địch kéo đến, mỗi lúc một khó. Bạn giữ eo biển được bao lâu?",
+  "Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.": "Tiêm kích địch đang bay trên quần đảo. Hướng mũi máy bay vào chúng, súng sẽ tự bắn; khi ô kim cương khóa mục tiêu, phóng tên lửa.",
+  "Each mission opens with a short film of what really happened, then you fly it.": "Mỗi màn mở đầu bằng một đoạn phim ngắn về sự kiện có thật, rồi bạn bay chính trận đó.",
+  "AIR COMBAT OVER THE STRAIT": "KHÔNG CHIẾN TRÊN EO BIỂN",
+  "Left thumb": "Ngón cái trái", "drag to steer": "kéo để lái", "Guns": "Súng", "fire on their own on target": "tự bắn khi nhắm trúng", "missile on lock": "tên lửa khi khóa", "Burner": "Tăng tốc", "hold for speed": "giữ để tăng tốc",
+  "Mouse": "Chuột", "the nose follows the cursor": "mũi máy bay theo con trỏ", "guns": "súng", "missile": "tên lửa", "afterburner": "tăng tốc", "cockpit / chase view": "góc nhìn buồng lái / phía sau", "pause": "tạm dừng",
+  "stick · A/RT guns · B/RB missile · LT burner · Start pause": "cần · A/RT súng · B/RB tên lửa · LT tăng tốc · Start tạm dừng", "Gamepad": "Tay cầm",
+  "Paused": "Tạm dừng", "Resume": "Tiếp tục", "Restart": "Chơi lại", "Quit to title": "Về màn hình chính", "📸 Save photo": "📸 Lưu ảnh", "resumes": "để tiếp tục",
+  "TODAY'S CONTRACTS · +{xp} XP EACH": "HỢP ĐỒNG HÔM NAY · +{xp} XP MỖI CÁI", "🎁 Pip's gift collected": "🎁 Đã nhận quà của Pip", "📖 Logbook · {n}/{total} aircraft": "📖 Sổ bay · {n}/{total} máy bay",
+  "Pilot's logbook": "Sổ bay của phi công", "{n} of {total} aircraft logged. Fly one or shoot one down to add it.": "Đã ghi {n}/{total} máy bay. Lái hoặc bắn rơi một chiếc để thêm vào.", "Close logbook": "Đóng sổ bay",
+  "Shoot down 15 aircraft": "Bắn rơi 15 máy bay", "Shoot down 40 aircraft": "Bắn rơi 40 máy bay", "Down 2 enemy aces": "Hạ 2 ace địch", "Stop 6 bombers": "Chặn 6 máy bay ném bom", "Sink 2 ships": "Đánh chìm 2 tàu",
+  "Grab 4 pickups": "Nhặt 4 vật phẩm", "Get a 4-kill streak": "Hạ liên tiếp 4 chiếc", "Win 2 missions": "Thắng 2 màn", "Win a mission with 3 stars": "Thắng một màn 3 sao", "Fly 3 sorties": "Bay 3 lượt", "Clear 2 waves without a hit": "Qua 2 đợt không trúng đạn",
+  "DAILY SORTIE": "XUẤT KÍCH HẰNG NGÀY", "Daily Sortie": "Xuất kích hằng ngày", "Fly today's sortie": "Bay lượt hôm nay", "Not flown today": "Hôm nay chưa bay", "Best {n}": "Cao nhất {n}",
+  "PILOT RANK {n}": "CẤP BẬC {n}", "GUNS ONLY": "CHỈ CÓ SÚNG", "MISSILES": "TÊN LỬA", "BOMBS": "BOM", "HOSTILE": "ĐỊCH", "FLAGSHIP": "SOÁI HẠM", "COCKPIT": "BUỒNG LÁI", "CHASE": "PHÍA SAU", "BOOST": "TĂNG TỐC", "BURNER": "TĂNG TỐC", "GUNS": "SÚNG",
+  "BANDITS INBOUND": "ĐỊCH ĐANG ĐẾN", "BOMBERS INBOUND": "MÁY BAY NÉM BOM ĐANG ĐẾN", "CARRIERS SIGHTED": "PHÁT HIỆN TÀU SÂN BAY", "SHIPS SIGHTED": "PHÁT HIỆN TÀU", "FLAGSHIP INBOUND": "SOÁI HẠM ĐANG ĐẾN", "SKY CLEAR": "BẦU TRỜI SẠCH", "WAVE {n}": "ĐỢT {n}",
+  "BOMBER THROUGH TO {name}": "MÁY BAY NÉM BOM LỌT TỚI {name}", "PHOTO SAVED": "ĐÃ LƯU ẢNH", "Protect {name}": "Bảo vệ {name}", "Clear every wave": "Quét sạch mọi đợt", "Survive as long as you can": "Trụ càng lâu càng tốt",
+  "Tap or press Space to continue": "Chạm hoặc nhấn Space để tiếp tục", "Fly the mission": "Bay màn này", "Skip film": "Bỏ qua phim",
+  "Choose your aircraft": "Chọn máy bay", "Choose a mission": "Chọn màn", "Campaign": "Chiến dịch",
+};
+
+const JA = {
+  "Take off": "離陸", "Fly again": "もう一度", "Next mission": "次のミッション", "Sound": "サウンド", "Story films": "ストーリー映像", "Reduced motion": "動きを減らす", "Language": "言語",
+  "SCORE": "スコア", "KILLS": "撃墜", "WAVE": "ウェーブ", "BEST": "ベスト", "ENDLESS": "エンドレス", "Survival": "サバイバル", "LOCKED": "ロック中", "MISSION {n}": "ミッション {n}",
+  "Watch the story ›": "ストーリーを見る ›", "MISSION COMPLETE": "ミッション完了", "MISSION FAILED": "ミッション失敗", "SHOT DOWN": "撃墜された", "NEW BEST": "自己ベスト", "TODAY'S BEST": "今日のベスト",
+  "{n} targets down": "{n} 機撃墜", "{n} target down": "{n} 機撃墜", "Too many bombers reached {name}": "爆撃機が{name}に到達しすぎた",
+  "Waves keep coming and get harder. How long can you hold the strait?": "敵は波状に押し寄せ、だんだん手強くなる。どこまで海峡を守れるか？",
+  "Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.": "島々の上空に敵戦闘機。機首を向ければ機銃は自動で撃つ。ダイヤがロックしたらミサイル発射。",
+  "Each mission opens with a short film of what really happened, then you fly it.": "各ミッションは実際の出来事を描く短い映像で始まり、その戦いを自分で飛ぶ。",
+  "AIR COMBAT OVER THE STRAIT": "海峡上空の空中戦",
+  "Left thumb": "左親指", "drag to steer": "ドラッグで操縦", "Guns": "機銃", "fire on their own on target": "照準に入ると自動射撃", "missile on lock": "ロックでミサイル", "Burner": "加速", "hold for speed": "長押しで加速",
+  "Mouse": "マウス", "the nose follows the cursor": "機首がカーソルを追う", "guns": "機銃", "missile": "ミサイル", "afterburner": "アフターバーナー", "cockpit / chase view": "コックピット / 追尾視点", "pause": "一時停止",
+  "stick · A/RT guns · B/RB missile · LT burner · Start pause": "スティック · A/RT 機銃 · B/RB ミサイル · LT 加速 · Start 一時停止", "Gamepad": "ゲームパッド",
+  "Paused": "一時停止中", "Resume": "再開", "Restart": "やり直す", "Quit to title": "タイトルへ", "📸 Save photo": "📸 写真を保存", "resumes": "で再開",
+  "TODAY'S CONTRACTS · +{xp} XP EACH": "今日の契約 · 各 +{xp} XP", "🎁 Pip's gift collected": "🎁 ピップのプレゼント受取済み", "📖 Logbook · {n}/{total} aircraft": "📖 航空日誌 · {n}/{total} 機",
+  "Pilot's logbook": "パイロットの航空日誌", "{n} of {total} aircraft logged. Fly one or shoot one down to add it.": "{total} 機中 {n} 機を記録。乗るか撃墜すると追加される。", "Close logbook": "日誌を閉じる",
+  "Shoot down 15 aircraft": "15 機撃墜", "Shoot down 40 aircraft": "40 機撃墜", "Down 2 enemy aces": "敵エースを 2 機撃墜", "Stop 6 bombers": "爆撃機を 6 機阻止", "Sink 2 ships": "艦船を 2 隻撃沈",
+  "Grab 4 pickups": "アイテムを 4 個取る", "Get a 4-kill streak": "4 機連続撃墜", "Win 2 missions": "ミッションを 2 回クリア", "Win a mission with 3 stars": "星 3 つでクリア", "Fly 3 sorties": "3 回出撃", "Clear 2 waves without a hit": "被弾なしで 2 ウェーブ突破",
+  "DAILY SORTIE": "デイリー出撃", "Daily Sortie": "デイリー出撃", "Fly today's sortie": "今日の出撃へ", "Not flown today": "今日は未出撃", "Best {n}": "ベスト {n}",
+  "PILOT RANK {n}": "階級 {n}", "GUNS ONLY": "機銃のみ", "MISSILES": "ミサイル", "BOMBS": "爆弾", "HOSTILE": "敵機", "FLAGSHIP": "旗艦", "COCKPIT": "コックピット", "CHASE": "追尾", "BOOST": "加速", "BURNER": "加速", "GUNS": "機銃",
+  "BANDITS INBOUND": "敵機接近", "BOMBERS INBOUND": "爆撃機接近", "CARRIERS SIGHTED": "空母発見", "SHIPS SIGHTED": "艦船発見", "FLAGSHIP INBOUND": "旗艦接近", "SKY CLEAR": "空域クリア", "WAVE {n}": "ウェーブ {n}",
+  "BOMBER THROUGH TO {name}": "爆撃機が{name}に到達", "PHOTO SAVED": "写真を保存", "Protect {name}": "{name}を守れ", "Clear every wave": "全ウェーブを突破", "Survive as long as you can": "できるだけ生き残れ",
+  "Tap or press Space to continue": "タップまたはスペースで続ける", "Fly the mission": "ミッションへ", "Skip film": "映像をスキップ",
+  "Choose your aircraft": "機体を選択", "Choose a mission": "ミッションを選択", "Campaign": "キャンペーン",
+};
+const DICTS = { vi: VI, ja: JA };
+
+const guess = () => { const l = (typeof navigator !== "undefined" && navigator.language) || "en"; return l.startsWith("vi") ? "vi" : l.startsWith("ja") ? "ja" : "en"; };
+let lang = (() => { const v = readStore("strait-lang", ""); return DICTS[v] || v === "en" ? v : guess(); })();
+export const getLang = () => lang;
+export function setLang(id) { lang = DICTS[id] || id === "en" ? id : "en"; writeStore("strait-lang", lang); if (typeof document !== "undefined") document.documentElement.lang = lang; }
+export function t(text, vars) {
+  let out = (DICTS[lang] && DICTS[lang][text]) || text;
+  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
+  return out;
+}

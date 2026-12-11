@@ -438,3 +438,5 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .reduced-motion .mission-intro { animation: intro-fade 2.6s linear both; }
 .reduced-motion .mission-intro-emblem, .reduced-motion .stars.big i.on { animation: none; }
 @keyframes intro-fade { 0%, 100% { opacity: 0; transform: translate(-50%, 0); } 8%, 85% { opacity: 1; transform: translate(-50%, 0); } }
+.lang-pick select { margin-left: 6px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; }
+.lang-pick select option { color: #0b1424; }

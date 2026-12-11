@@ -7,6 +7,7 @@ import { shouldPublish, snapshot } from "./publish.js";
 import { shouldIgnoreKey, steerFromPointer } from "../input.js";
 import { foldEvents, newRun } from "./progress.js";
 import { setTheatre } from "./terrain.js";
+import { t } from "../i18n.js";
 import { wingmanLine } from "./wingman.js";
 
 const STICK_RADIUS = 70;
@@ -60,6 +61,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   const audioRef = useRef(null);
   const [paused, setPausedState] = useState(false);
   const pausedRef = useRef(false);
+  const shotRef = useRef(null);   // a pending photo request: called with a PNG data URL after the next frame
   const setPaused = useCallback((value) => {
     const next = Boolean(value) && stateRef.current.phase === "playing";
     pausedRef.current = next; setPausedState(next);
@@ -93,7 +95,12 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
       const pad = typeof navigator !== "undefined" && navigator.getGamepads ? Array.from(navigator.getGamepads()).find((q) => q && q.connected) : null;
       const padIn = pad ? readPad(pad, io.padPrev || {}) : null;
       if (padIn) { io.padPrev = padIn.now; if (padIn.start) onPadRef.current?.("start"); if (padIn.view) onPadRef.current?.("view"); }
-      if (pausedRef.current) { frame = requestAnimationFrame(tick); return; }
+      if (pausedRef.current) {
+        audio.setEngine({ on: false });
+        // a photo taken from the pause menu: draw the paused frame once more, then read it back
+        if (shotRef.current) { const cb = shotRef.current; shotRef.current = null; world.render(stateRef.current, [], { chase: chaseRef.current, boost: false }, 0); cb(world.snapshot()); }
+        frame = requestAnimationFrame(tick); return;
+      }
       const kx = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);
       const ky = (keys.has("arrowdown") || keys.has("s") ? 1 : 0) - (keys.has("arrowup") || keys.has("w") ? 1 : 0);
       const st = io.stick, stickR = STICK_RADIUS;
@@ -117,18 +124,21 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
           popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: `+${e.score ?? 100}`, big: e.boss, color: e.boss ? "#ffd166" : e.ace ? "#ff9ab0" : "#f2f6fa" });
           if ((e.boss || state.phase === "won") && !reducedRef.current) slowUntil = now + 1100;
         } else if (e.type === "pickup") popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: e.kind === "repair" ? "+HULL" : e.kind === "missiles" ? (stateRef.current.tune.bombs ? "+BOMBS" : "+2 MSL") : "OVERDRIVE", color: e.kind === "repair" ? "#6ef0a0" : e.kind === "missiles" ? "#ffd166" : "#38e1ff" });
-        audio.play(e.type, { streak: state.streak });
-        if (e.type === "wave") setToast({ text: e.boss ? "FLAGSHIP INBOUND" : e.carriers ? "CARRIERS SIGHTED" : e.bombers ? "BOMBERS INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : `WAVE ${e.wave}`, at: now });
-        else if (e.type === "leak") setToast({ text: `BOMBER THROUGH TO ${e.name}`, at: now });
+        audio.play(e.type, { streak: state.streak, hit: e.hit, big: e.boss || e.carrier });
+        if (e.type === "wave") setToast({ text: t(e.boss ? "FLAGSHIP INBOUND" : e.carriers ? "CARRIERS SIGHTED" : e.bombers ? "BOMBERS INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : "WAVE {n}", { n: e.wave }), at: now });
+        else if (e.type === "leak") setToast({ text: t("BOMBER THROUGH TO {name}", { name: e.name }), at: now });
         else if (e.type === "bombEnd") popups.push({ x: e.x, y: e.y + 10, z: e.z, t: 0, text: e.hit ? "DIRECT HIT" : "MISS", color: e.hit ? "#ffd166" : "#9fb3c8" });
-        else if (e.type === "clear") setToast({ text: "SKY CLEAR", at: now });
-        else if (e.type === "won") setToast({ text: "MISSION COMPLETE", at: now });
+        else if (e.type === "clear") setToast({ text: t("SKY CLEAR"), at: now });
+        else if (e.type === "won") setToast({ text: t("MISSION COMPLETE"), at: now });
       }
       const playing = state.phase === "playing";
       intensity += ((playing ? Math.min(1, 0.3 + hostileCount(state) * 0.09 + state.streak * 0.1) : 0) - intensity) * Math.min(1, dt * 1.2);
       audio.setIntensity(intensity);
+      audio.setEngine({ on: playing, kind: state.tune.era, speed: (state.player.speed - state.tune.speed * 0.8) / Math.max(1, state.tune.boost - state.tune.speed * 0.8) });
       const view = { chase: chaseRef.current, boost };
       world.render(state, events, view, dt);
+      for (let k = world.takeCrashes().length; k > 0; k--) audio.play("crash");
+      if (shotRef.current) { const cb = shotRef.current; shotRef.current = null; cb(world.snapshot()); }
       drawOverlay(g, size, state, view, proj, io.seen ? io : null);
       if (popups.length) drawPopups(g, size, popups, proj, dt);
       if (st && playing) drawStick(g, size.dpr, st, stickR);
@@ -213,5 +223,6 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     boost: (on) => { input.current.touchBoost = on; },
     missile: () => { input.current.missile = true; },
   }).current;
-  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview };
+  const takePhoto = useCallback((cb) => { shotRef.current = cb; }, []);
+  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto };
 }

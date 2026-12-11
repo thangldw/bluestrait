@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../i18n.js";
 
 const TIME_ICON = { day: "☀️", dawn: "🌅", dusk: "🌇", night: "🌙" };
 

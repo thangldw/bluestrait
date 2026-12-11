@@ -276,7 +276,7 @@ export function createWorld(canvas) {
         vec3 L=(uSunCol*.7+uAmb*.4)/1.31;   // 1 by day, dim at dusk and night
         vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a)*L;
         c=mix(c,skyCol(reflect(-V,wn))*.85,(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.65);
-        c=mix(c,vec3(.85,.9,.92)*L,smoothstep(1.34,1.45,a+.4*vn(q*5.+t))*lod*.22*depth);   // whitecaps on open water
+        c=mix(c,vec3(.85,.9,.92)*L,smoothstep(1.4,1.56,a+.3*vn(q*5.+t))*lod*.14*depth);   // whitecaps on open water
         c+=uSunCol*2.*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
         float surf=smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
         c=mix(c,vec3(.7,.8,.82)*L,clamp(surf,0.,1.)*.75);
@@ -420,6 +420,35 @@ export function createWorld(canvas) {
     gr.addColorStop(0, "rgba(0,0,0,.85)"); gr.addColorStop(0.55, "rgba(0,0,0,.4)"); gr.addColorStop(1, "rgba(0,0,0,0)"); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
   const makeShadow = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0 })); m.renderOrder = 1; m.visible = false; scene.add(m); return m; };
   const shadows = [makeShadow(), ...enemyPool.map(makeShadow)];
+  // wrecks: a shot-down aircraft spins and falls, burning, until it hits the ground or sea
+  const wreckPool = Array.from({ length: 8 }, () => ({ live: false, meshes: {}, m: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, spin: 0, t: 0, scale: 1.5 }));
+  let wreckNext = 0;
+  const startWreck = (e) => {
+    if (!Number.isInteger(e.aircraft) || e.ground) return;
+    const w = wreckPool[wreckNext]; wreckNext = (wreckNext + 1) % wreckPool.length;
+    if (w.m) w.m.visible = false;
+    let m = w.meshes[e.aircraft]; if (!m) { m = w.meshes[e.aircraft] = buildAircraftGroup(AIRCRAFT[e.aircraft], { hostile: true, glow }); m.visible = false; scene.add(m); m.traverse((o) => { if (o.material?.blending === THREE.AdditiveBlending || o.isSprite) o.visible = false; }); }
+    const sp = (e.speed || 60) * 0.7, fx = e.fx ?? 0, fy = e.fy ?? 0, fz = e.fz ?? -1;
+    Object.assign(w, { live: true, m, x: e.x, y: e.y, z: e.z, vx: fx * sp, vy: fy * sp + 6, vz: fz * sp, yaw: Math.atan2(-fx, -fz), pitch: 0, roll: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3), t: 0, scale: e.boss ? 3.1 : e.ace ? 1.9 : 1.5 });
+    m.visible = true; m.scale.setScalar(w.scale);
+  };
+  const stepWrecks = (dt) => {
+    for (const w of wreckPool) {
+      if (!w.live) continue;
+      w.t += dt; w.vy -= 38 * dt; w.vx *= 1 - 0.25 * dt; w.vz *= 1 - 0.25 * dt; w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt;
+      w.roll += w.spin * dt; w.pitch = Math.max(-1.3, w.pitch - dt * 0.6); w.yaw += w.spin * 0.15 * dt;
+      w.m.rotation.set(w.pitch, w.yaw, w.roll); w.m.position.set(w.x, w.y, w.z);
+      if (emit(40, dt)) puff(w.x + jit(1), w.y + jit(1), w.z + jit(1), jit(2), 2, jit(2), 2.6, 2, 4, 0.6, [0.05, 0.045, 0.04]);
+      if (emit(30, dt)) puff(w.x, w.y, w.z, jit(2), 1, jit(2), 0.35, 1.4, 2.5, 0.9, [3.2, 1.3, 0.35]);
+      const ground = Math.max(CFG.shipY - 2, terrainHeight(w.x, w.z));
+      if (w.y <= ground + 1 || w.t > 12) {
+        w.live = false; w.m.visible = false; crashed.push({ x: w.x, y: ground + 1, z: w.z });
+        if (ground <= 0.5) for (let k = 0; k < 24; k++) puff(w.x + jit(5), 1, w.z + jit(5), jit(6), 18 + Math.random() * 22, jit(6), 2, 2.5, 6, 0.7, [0.88, 0.92, 0.95]);
+        else blast({ x: w.x, y: ground + 2, z: w.z }, 60);
+      }
+    }
+  };
+  const crashed = [];
   const placeShadow = (sh, o, size) => {
     const ground = Math.max(0, terrainHeight(o.x, o.z)), alt = o.y - ground, k = 1 - alt / 260;
     sh.visible = k > 0; if (!sh.visible) return;
@@ -536,16 +565,22 @@ export function createWorld(canvas) {
     project(x, y, z) { return toScreen(v.set(x, y, z)); },
     // Screen position of a direction from the eye, for horizon-relative symbology.
     projectDir(dx, dy, dz) { return toScreen(v.set(dx, dy, dz).multiplyScalar(900).add(camera.position)); },
+    // Wrecks that hit the ground or sea since the last call (for crash sounds).
+    takeCrashes() { return crashed.splice(0); },
+    // A PNG of the 3D view without the HUD; taken right after the frame is drawn.
+    snapshot() { return renderer.domElement.toDataURL("image/png"); },
     render(state, events, view, dt) {
       const p = state.player, playing = state.phase === "playing";
-      U.uTime.value = state.t; adaptResolution(dt);
+      U.uTime.value = state.t; adaptResolution(dt); stepWrecks(dt);
       if (state.theatre && state.theatre !== builtTheatre) buildTheatre(state.theatre);
       if ((state.timeOfDay || "day") !== builtTime) setTime(state.timeOfDay || "day");
       for (const e of events) {
         if (e.type === "hit") burst(e, 5, 30, 0.4, [4, 3, 1.5]);
         else if (e.type === "pickup") burst(e, 40, 45, 0.8, [0.7, 2.2, 2.6]);
         else if (e.type === "kill") {
-          blast(e, e.boss ? 160 : e.ace ? 90 : 70); shake = Math.max(shake, e.boss ? 1 : 0.5);
+          blast(e, e.boss ? 160 : e.ace ? 90 : 70); shake = Math.max(shake, e.boss ? 1 : 0.5); startWreck(e);
+          // debris: dark fragments thrown out with the fireball
+          for (let k = 0; k < 14; k++) puff(e.x, e.y, e.z, jit(60), jit(40) + 10, jit(60), 1.2 + Math.random(), 0.6, 0.4, 0.95, [0.03, 0.03, 0.03]);
           for (let k = 0; k < (e.boss ? 40 : 18); k++) puff(e.x + jit(6), e.y + jit(6), e.z + jit(6), jit(30), jit(20) + 4, jit(30), 3 + Math.random() * 2, 6, 7, 0.55, [0.06, 0.055, 0.05]);
           if (e.carrier) for (let k = 0; k < 50; k++) puff(e.x + jit(40), 6, e.z + jit(40), jit(8), 12 + Math.random() * 14, jit(8), 7, 6, 10, 0.7, [0.06, 0.055, 0.05]);
           if (e.ground) for (let k = 0; k < 24; k++) puff(e.x + jit(10), 1, e.z + jit(10), jit(14), 18 + Math.random() * 22, jit(14), 1.6, 4, 9, 0.7, [0.85, 0.9, 0.95]);

@@ -15,6 +15,7 @@ import { applyRun, cleanContracts } from "./game/contracts.js";
 import { cleanLogbook, logRun } from "./game/logbook.js";
 import { Logbook } from "./ui/Logbook.jsx";
 import { MissionIntro } from "./ui/MissionIntro.jsx";
+import { LANGS, getLang, setLang, t } from "./i18n.js";
 import { EMBLEM } from "./ui/GameOverlays.jsx";
 import { shouldIgnoreKey } from "./input.js";
 
@@ -77,11 +78,13 @@ export function App() {
   const livery = liveryUnlocked(liveryById(liveryId), rankFor(profile.xp).index) ? liveryById(liveryId) : LIVERIES[0];
   useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
+  const [lang, setLangState] = useState(getLang);
+  const changeLang = (id) => { setLang(id); setLangState(getLang()); };
   const [contracts, setContracts] = useState(() => { try { return cleanContracts(JSON.parse(readStore("strait-contracts", "null")), tokyoDay()); } catch { return cleanContracts(null, tokyoDay()); } });
   const [logbook, setLogbook] = useState(() => { try { return cleanLogbook(JSON.parse(readStore("strait-logbook", "[]"))); } catch { return []; } });
   const [logbookOpen, setLogbookOpen] = useState(false);
   const contractsToday = contracts.day === today ? contracts : cleanContracts(null, today);
-  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
+  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };
   const begin = () => {
     setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission); };
@@ -103,9 +106,14 @@ export function App() {
   useEffect(() => {
     if (hud.phase !== "playing" || hud.score !== 0 || hud.wave > 1) return;
     const m = MISSIONS[hud.mission], c = m ? CAMPAIGNS.find((q) => q.id === m.campaign) : null;
-    const g = m?.goal, goal = g?.type === "target" ? `Protect ${g.target.name}` : g?.type === "timer" ? `${g.label} ${g.seconds}s` : m ? "Clear every wave" : dailyRun ? modifierFor(dailyRun).name : "Survive as long as you can";
-    setIntro({ at: performance.now(), emblem: EMBLEM[c?.id ?? "strait"], eyebrow: c ? `${c.name.toUpperCase()} · ${c.year}` : dailyRun ? "DAILY SORTIE" : "SURVIVAL", name: m?.name ?? (dailyRun ? "Daily Sortie" : "Survival"), goal, time: (m && (m.time || c.time)) || "day" });
+    const g = m?.goal, goal = g?.type === "target" ? t("Protect {name}", { name: g.target.name }) : g?.type === "timer" ? `${g.label} ${g.seconds}s` : m ? t("Clear every wave") : dailyRun ? modifierFor(dailyRun).name : t("Survive as long as you can");
+    setIntro({ at: performance.now(), emblem: EMBLEM[c?.id ?? "strait"], eyebrow: c ? `${c.name.toUpperCase()} · ${c.year}` : dailyRun ? t("DAILY SORTIE") : t("Survival").toUpperCase(), name: m?.name ?? (dailyRun ? t("Daily Sortie") : t("Survival")), goal, time: (m && (m.time || c.time)) || "day" });
   }, [hud.phase === "playing" && hud.score === 0 && hud.wave <= 1]);   // eslint-disable-line react-hooks/exhaustive-deps -- once as each run starts
+  // photo mode: the 3D view without the HUD, saved as a PNG
+  const savePhoto = () => takePhoto((url) => {
+    const a = document.createElement("a"); a.href = url; a.download = `bluestrait-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.png`;
+    document.body.append(a); a.click(); a.remove(); setMedalToast({ text: t("PHOTO SAVED"), at: performance.now() });
+  });
   const runStartBestRef = useRef(best);
   useEffect(() => { if (hud.phase === "playing") runStartBestRef.current = best; }, [hud.phase, best]);
   useEffect(() => { writeStore("strait-sound", soundEnabled); }, [soundEnabled]);
@@ -176,7 +184,7 @@ export function App() {
       {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
       <Logbook ids={logbook} open={logbookOpen} onClose={() => setLogbookOpen(false)} />
       {hud.phase === "playing" && <MissionIntro intro={intro} />}
-      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission))} onQuit={quit} />
+      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission))} onQuit={quit} onPhoto={savePhoto} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
         hud={hud}
@@ -203,6 +211,9 @@ export function App() {
         onReducedMotionChange={setReducedMotion}
         daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
         reducedMotion={reducedMotion}
+        lang={lang}
+        onLangChange={changeLang}
+        langs={LANGS}
         contracts={contractsToday}
         logCount={logbook.length}
         onOpenLogbook={() => setLogbookOpen(true)}

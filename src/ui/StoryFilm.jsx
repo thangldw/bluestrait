@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../i18n.js";
 import { chapterFor, filmFor } from "../game/story.js";
 
 // Charts of the central Pacific and of the Channel: stylised coastlines and the places the story names. Coordinates are illustrative.
@@ -99,8 +100,8 @@ export function StoryFilm({ mission, onDone }) {
         <ol className="film-progress" aria-label={`Scene ${i + 1} of ${scenes.length}`}>
           {scenes.map((_, k) => <li key={k} className={k === i ? "now" : k < i ? "seen" : ""} />)}
         </ol>
-        <span className="film-hint">Tap or press Space to continue</span>
-        <button ref={skipRef} type="button" className="film-skip" onClick={() => doneRef.current()}>{i + 1 >= scenes.length ? "Fly the mission" : "Skip film"} →</button>
+        <span className="film-hint">{t("Tap or press Space to continue")}</span>
+        <button ref={skipRef} type="button" className="film-skip" onClick={() => doneRef.current()}>{i + 1 >= scenes.length ? t("Fly the mission") : t("Skip film")} →</button>
       </footer>
     </div>
   );
