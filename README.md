@@ -34,6 +34,7 @@ Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on
 - **Kill-cam**: after a run, 🎬 Replay last kill plays the last few seconds before your final kill again in slow motion.
 - **Time of day**: missions fly at the hour they happened: dawn over Kure, dusk for Black Saturday and Hiryū, night over Hanoi in December 1972, and moonlit fiction skies with stars and, over the polar ice, an aurora.
 - **Little touches**: a mission title card slides in as you take off, results count up and the stars pop in one by one, damaged aircraft trail flames, and the title screen orbits the aircraft you picked.
+- **World detail**: a rolling sea swell, ship wakes, shockwave rings, trees on the hills, runway markings, city lights and searchlights at night, and clouds you can fly through (fuller on Ultra).
 - **Graphics quality**: Low, Medium, High or Ultra on the title (phones start on Medium). High and Ultra add real shadow maps on aircraft, ships and buildings.
 - **Look**: PBR aircraft with national markings and spinning propellers, contact shadows, wingtip vortices, lit cumulus clouds, height fog, a sky-reflecting sea, and an adaptive render resolution that aims for 60 fps.
 - **Pilot's logbook**: an album of all 31 aircraft. Each type you fly or shoot down is added as a card with its colours and role; the rest stay dark shapes marked "???". Open it from the contracts card on the title.
