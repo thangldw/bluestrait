@@ -6,6 +6,7 @@
 // `goal` changes how a mission is won or lost:
 //   default            win when the last wave is cleared
 //   target             bombers fly at { x, z, name }; more than `allowed` getting through loses the mission
+// `time`: "day" (default), "dawn", "dusk" or "night", on a campaign or a mission.
 // `bomberAlt` sets the bombers' cruise height (low for torpedo and strafing runs). Campaign `speed` scales enemy speed.
 //   timer              win after `seconds` spent meeting the condition (`near` the carrier force, or `below` an altitude)
 // `fleet` places ships and carriers in a group at { x, z } heading `heading` (radians) instead of scattering them.
@@ -20,17 +21,17 @@ export const CAMPAIGNS = [
     blurb: "Summer 1940. Spitfires and Hurricanes against the Luftwaffe over the Channel and London." },
   { id: "pearl", name: "Pearl Harbor", year: "1941", theatre: "oahu", aircraft: [22], fighter: 6, bomber: 7, speed: 0.72,
     blurb: "7 December 1941, Oahu. A handful of P-40s get off the ground against the Japanese carrier strike." },
-  { id: "kure", name: "Kure", year: "1945", theatre: "seto", aircraft: [19], fighter: 20, bomber: 21, speed: 0.72,
+  { id: "kure", name: "Kure", year: "1945", theatre: "seto", time: "dawn", aircraft: [19], fighter: 20, bomber: 21, speed: 0.72,
     blurb: "19 March 1945, Japan's Inland Sea. Shiden-Kai of the 343rd Air Group meet the US carrier strike on Kure." },
   { id: "bodenplatte", name: "Bodenplatte", year: "1945", theatre: "lowlands", aircraft: [24], fighter: 25, bomber: 25, speed: 0.72,
     blurb: "New Year's Day 1945, Belgium. The Luftwaffe's last great raid comes in low over the snow at the Allied airfields." },
   { id: "korea", name: "MiG Alley", year: "1950", theatre: "yalu", aircraft: [17], fighter: 18, bomber: 18, speed: 0.85,
     blurb: "Korea, 1950-51. The first battles between swept-wing jets, along the Yalu River." },
-  { id: "hanoi", name: "Hanoi Sky", year: "1972", theatre: "delta", aircraft: [14], fighter: 15, bomber: 16, speed: 0.95,
+  { id: "hanoi", name: "Hanoi Sky", year: "1972", theatre: "delta", time: "night", aircraft: [14], fighter: 15, bomber: 16, speed: 0.95,
     blurb: "December 1972, the Red River delta. MiG-21s of the Vietnam People's Air Force go up against the B-52 raids on Hanoi." },
-  { id: "aurora", name: "Aurora Front", year: "2081", theatre: "arctic", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
+  { id: "aurora", name: "Aurora Front", year: "2081", theatre: "arctic", time: "night", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
     blurb: "Fiction. A rogue drone swarm has woken on the polar ice. Two prototype fighters go north to stop it." },
-  { id: "neon", name: "Neon Skyline", year: "2099", theatre: "megacity", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
+  { id: "neon", name: "Neon Skyline", year: "2099", theatre: "megacity", time: "night", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
     blurb: "Fiction. The swarm has reached the sea city of New Kaigan. Fight between the towers." },
 ];
 
@@ -61,7 +62,7 @@ export const MISSIONS = [
     brief: "In the Dauntless, dive on the carriers and drop your bombs. Three carriers, light fighter cover, heavy flak.",
     fleet: { x: 0, z: -900, heading: 2.6 },
     waves: [{ carriers: 3, air: 2 }] },
-  { id: "midway-hiryu", campaign: "midway", name: "Hiryū", aircraft: 5,
+  { id: "midway-hiryu", campaign: "midway", time: "dusk", name: "Hiryū", aircraft: 5,
     brief: "Hiryū's Vals are going for Yorktown. Break up the strike with your Dauntless's guns, then find Hiryū and put your bombs on her.",
     fleet: { x: 300, z: -1000, heading: 2.1 },
     goal: { type: "target", target: { x: 200, z: 700, name: "YORKTOWN" }, allowed: 2 },
@@ -80,7 +81,7 @@ export const MISSIONS = [
     brief: "18 August: bombers are heading for the fighter airfields at Kenley and Biggin Hill. Defend the airfield.",
     bomber: 12, goal: { type: "target", target: { x: 600, z: 500, name: "AIRFIELD" }, allowed: 3 },
     waves: [{ bombers: 4, air: 3 }, { bombers: 5, air: 3 }, { bombers: 4, aces: 2, air: 2 }] },
-  { id: "britain-london", campaign: "britain", name: "Black Saturday", aircraft: 8,
+  { id: "britain-london", campaign: "britain", time: "dusk", name: "Black Saturday", aircraft: 8,
     brief: "7 September: the bombers have switched to London. They are following the Thames to the docks.",
     goal: { type: "target", target: { x: -700, z: 1000, name: "LONDON DOCKS" }, allowed: 3 },
     waves: [{ bombers: 6, air: 3 }, { bombers: 6, air: 4 }] },
@@ -168,7 +169,7 @@ export const MISSIONS = [
     waves: [{ air: 4, aces: 2 }, { air: 3, aces: 2, boss: 1 }] },
 
   // --- Neon Skyline, 2099 (fiction; megacity theatre: the arcology at 0,700)
-  { id: "neon-rush-hour", campaign: "neon", name: "Rush Hour", aircraft: 27,
+  { id: "neon-rush-hour", campaign: "neon", time: "dusk", name: "Rush Hour", aircraft: 27,
     brief: "Drones are loose between the towers. Clear the sky above New Kaigan.",
     waves: [{ air: 5 }, { air: 4, aces: 2 }, { air: 6 }] },
   { id: "neon-arcology", campaign: "neon", name: "Arcology", aircraft: 26,
@@ -188,11 +189,11 @@ export const MISSIONS = [
   { id: "pearl-no-third-wave", campaign: "pearl", name: "No Third Wave", aircraft: 22,
     brief: "The raiders are forming up to fly back to their carriers, and their best pilots are covering them. Last fight of the day.",
     waves: [{ air: 3, aces: 1 }, { air: 3, aces: 2 }, { air: 2, aces: 3 }] },
-  { id: "kure-july", campaign: "kure", name: "Kure, July", aircraft: 19,
+  { id: "kure-july", campaign: "kure", time: "day", name: "Kure, July", aircraft: 19,
     brief: "24 July 1945. The carriers are back, bigger than in March, and the battleships at Kure are the target.",
     goal: { type: "target", target: { x: 200, z: 700, name: "KURE" }, allowed: 2 },
     waves: [{ bombers: 6, air: 2, aces: 1 }, { bombers: 6, air: 2, aces: 2 }] },
-  { id: "kure-bungo", campaign: "kure", name: "Bungo Strait", aircraft: 19,
+  { id: "kure-bungo", campaign: "kure", time: "day", name: "Bungo Strait", aircraft: 19,
     brief: "The 343rd's veterans meet the American fighters over the Bungo Strait. Few of their leaders are left. Clear the sky.",
     waves: [{ air: 3, aces: 2 }, { air: 2, aces: 3 }, { air: 2, aces: 4 }] },
   { id: "boden-ardennes", campaign: "bodenplatte", name: "Over the Ardennes", aircraft: 24,
