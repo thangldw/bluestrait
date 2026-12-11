@@ -31,7 +31,7 @@ const newEnemy = (i) => ({ alive: false, type: i % 4, x: 0, y: 0, z: 0, fx: 0, f
 export function createGameState(seed, aircraftId = 0) {
   const tune = tuneFor(aircraftId);
   setTheatre("strait");
-  const state = { phase: "title", seed: (seed >>> 0) || 1, t: 0, aircraftId, tune, mission: -1, campaign: "strait", theatre: "strait", goalT: 0, leaked: 0, reason: null, wave: 0, waveSize: 0, pause: 0, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0,
+  const state = { phase: "title", seed: (seed >>> 0) || 1, t: 0, aircraftId, tune, mission: -1, campaign: "strait", theatre: "strait", timeOfDay: "day", goalT: 0, leaked: 0, reason: null, wave: 0, waveSize: 0, pause: 0, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0,
     player: newPlayer(tune), enemies: Array.from({ length: CFG.maxEnemies }, (_, i) => newEnemy(i)),
     bullets: Array.from({ length: MAX_BULLETS }, () => ({ alive: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, hostile: false })), bulletNext: 0,
     missiles: Array.from({ length: MAX_MISSILES }, () => ({ alive: false, bomb: false, vx: 0, vy: 0, vz: 0, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, target: -1, life: 0, speed: 0 })),
@@ -48,7 +48,7 @@ export function createGameState(seed, aircraftId = 0) {
 // `mod` is a Daily Sortie modifier id (daily.js) or null; it only applies to Survival.
 export function startRun(state, aircraftId = state.aircraftId, mission = -1, mod = null) {
   const tune = tuneFor(aircraftId), m = MISSIONS[mission] ? mission : -1, camp = m >= 0 ? campaignOf(m) : CAMPAIGNS[0];
-  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, mission: m, mod: m >= 0 ? null : mod, campaign: camp.id, theatre: setTheatre(camp.theatre), goalT: 0, leaked: 0, reason: null, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
+  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, mission: m, mod: m >= 0 ? null : mod, campaign: camp.id, theatre: setTheatre(camp.theatre), timeOfDay: (m >= 0 && (MISSIONS[m].time || camp.time)) || "day", goalT: 0, leaked: 0, reason: null, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
   for (const e of state.enemies) e.alive = false;
   for (const b of state.bullets) b.alive = false;
   for (const m of state.missiles) m.alive = false;

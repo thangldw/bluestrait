@@ -139,16 +139,16 @@ const NOISE = `
   float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
   float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}
-  uniform float uTime; const vec3 SUN=vec3(-.4472,.4969,-.7354), HAZE=vec3(.36,.52,.76);
+  uniform float uTime, uNight, uAurora; uniform vec3 SUN, HAZE, uZenith, uSunCol, uAmb;
   vec3 hazed(vec3 c,float d){ return mix(c,HAZE,1.-exp(-d*.00013)); }
   // sky colour in a direction: shared by the sky dome, the sea's reflections and the aircraft's environment map
   vec3 skyCol(vec3 d){ float h=d.y,m=dot(d,SUN);
-    vec3 c=mix(HAZE,vec3(.05,.17,.46),pow(clamp(h,0.,1.),.42))+vec3(1.,.8,.55)*pow(max(m,0.),10.)*.3+vec3(1.,.85,.6)*pow(max(m,0.),2.)*.08;
-    return h<0.?mix(HAZE,vec3(.1,.15,.2),smoothstep(0.,-.35,h)):c; }
+    vec3 c=mix(HAZE,uZenith,pow(clamp(h,0.,1.),.42))+uSunCol*(pow(max(m,0.),10.)*.13+pow(max(m,0.),2.)*.035);
+    return h<0.?mix(HAZE,HAZE*.3,smoothstep(0.,-.35,h)):c; }
   // height fog: thicker low down, warmer toward the sun
   vec3 fogged(vec3 c,vec3 wp){ vec3 r=wp-cameraPosition; float d=length(r), hm=max(0.,(cameraPosition.y+wp.y)*.5);
     float f=1.-exp(-d*.00014*(.3+.7*exp(-hm*.004)));
-    return mix(c,HAZE+vec3(1.,.82,.6)*pow(max(dot(r/max(d,1.),SUN),0.),8.)*.4,f); }`;
+    return mix(c,HAZE+uSunCol*pow(max(dot(r/max(d,1.),SUN),0.),8.)*.17,f); }`;
 const QUAD_VS = "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}";
 // terrain grid: about 14 world units between samples (27 before the historical theatres); the shaders add finer detail
 const MAP_HALF = 4600, MAP_RES = 640;
@@ -157,6 +157,13 @@ const MAP_HALF = 4600, MAP_RES = 640;
 const C = (r, g, b) => new THREE.Vector3(r, g, b);
 const BASE_STYLE = { sand: C(0.5, 0.45, 0.33), grass: C(0.13, 0.24, 0.1), forest: C(0.045, 0.12, 0.065), rock: C(0.3, 0.29, 0.27), hedge: C(0.06, 0.12, 0.05),
   field: 0, woods: 0, snow: 0, snowLine: 999, shallow: C(0.04, 0.27, 0.3), deep: C(0.008, 0.05, 0.115) };
+// Times of day: light direction, colours (linear), and how bright the aircraft lights and the final image are.
+const TIMES = {
+  day: { sun: [-0.4472, 0.4969, -0.7354], haze: [0.36, 0.52, 0.76], zenith: [0.05, 0.17, 0.46], sunCol: [1.35, 1.28, 1.16], amb: [0.82, 0.9, 1.12], hemiSky: [0.6, 0.76, 1], hemiGround: [0.1, 0.22, 0.32], hemi: 1, light: 2.2, shadow: 1, exposure: 1 },
+  dawn: { sun: [0.85, 0.16, -0.5], haze: [0.62, 0.52, 0.55], zenith: [0.12, 0.2, 0.42], sunCol: [1.5, 0.95, 0.55], amb: [0.7, 0.72, 0.95], hemiSky: [0.55, 0.55, 0.75], hemiGround: [0.12, 0.12, 0.18], hemi: 0.8, light: 2, shadow: 0.7, exposure: 1 },
+  dusk: { sun: [-0.85, 0.12, 0.5], haze: [0.5, 0.32, 0.27], zenith: [0.07, 0.08, 0.24], sunCol: [1.45, 0.7, 0.35], amb: [0.5, 0.48, 0.72], hemiSky: [0.5, 0.4, 0.55], hemiGround: [0.1, 0.08, 0.12], hemi: 0.7, light: 1.8, shadow: 0.6, exposure: 1 },
+  night: { sun: [0.3, 0.55, -0.6], haze: [0.012, 0.018, 0.04], zenith: [0.002, 0.004, 0.016], sunCol: [0.07, 0.09, 0.15], amb: [0.035, 0.045, 0.09], hemiSky: [0.06, 0.08, 0.16], hemiGround: [0.01, 0.015, 0.03], hemi: 0.45, light: 0.35, shadow: 0.15, exposure: 1, night: true },
+};
 const THEATRE_STYLE = {
   strait: {},
   pacific: { sand: C(0.82, 0.77, 0.62), grass: C(0.38, 0.44, 0.2), forest: C(0.3, 0.38, 0.16), rock: C(0.6, 0.58, 0.5), shallow: C(0.05, 0.42, 0.42) },
@@ -179,14 +186,29 @@ export function createWorld(canvas) {
   for (const [k, v] of Object.entries(BASE_STYLE)) U[`u${k[0].toUpperCase()}${k.slice(1)}`] = { value: v instanceof THREE.Vector3 ? v.clone() : v };
   const applyStyle = (id) => { for (const [k, v] of Object.entries({ ...BASE_STYLE, ...THEATRE_STYLE[id] })) { const u = U[`u${k[0].toUpperCase()}${k.slice(1)}`]; if (v instanceof THREE.Vector3) u.value.copy(v); else u.value = v; } };
   let smokeMat = null;
-  scene.add(new THREE.HemisphereLight(lin(0.6, 0.76, 1), lin(0.1, 0.22, 0.32), 1.0));
-  { const sun = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); sun.position.set(-45, 50, -74); scene.add(sun); }
+  const hemi = new THREE.HemisphereLight(lin(0.6, 0.76, 1), lin(0.1, 0.22, 0.32), 1.0); scene.add(hemi);
+  const sunLight = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); scene.add(sunLight);
+  const sunDir = new THREE.Vector3(); let shadowK = 1, builtTime = null, refreshEnv = () => {};
+  for (const k of ["SUN", "HAZE", "uZenith", "uSunCol", "uAmb"]) U[k] = { value: new THREE.Vector3() };
+  U.uNight = { value: 0 }; U.uAurora = { value: 0 };
+  function setTime(id) {
+    const t = TIMES[id] || TIMES.day; builtTime = id;
+    sunDir.set(...t.sun).normalize(); U.SUN.value.copy(sunDir); U.HAZE.value.set(...t.haze); U.uZenith.value.set(...t.zenith); U.uSunCol.value.set(...t.sunCol); U.uAmb.value.set(...t.amb);
+    U.uNight.value = t.night ? 1 : 0; shadowK = t.shadow;
+    hemi.color.copy(lin(...t.hemiSky)); hemi.groundColor.copy(lin(...t.hemiGround)); hemi.intensity = t.hemi;
+    sunLight.color.copy(lin(...t.sunCol.map((v) => v / Math.max(...t.sunCol)))); sunLight.intensity = t.light; sunLight.position.copy(sunDir).multiplyScalar(100);
+    finalExposure = t.exposure; refreshEnv();
+  }
+  let finalExposure = 1;
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: U,
     vertexShader: "varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: NOISE + `varying vec3 vD;
       void main(){ vec3 d=normalize(vD); float h=d.y, m=dot(d,SUN);
-        vec3 c=skyCol(d)+vec3(5.,4.4,3.2)*smoothstep(.9993,.9998,m)+vec3(1.,.7,.45)*pow(max(m,0.),400.)*1.5;
+        vec3 c=skyCol(d)+uSunCol*(2.2*smoothstep(.9993,.9998,m)+.6*pow(max(m,0.),400.))*(1.-.7*uNight);
+        // night: stars, and over the polar ice an aurora
+        vec2 sc=floor(d.xz/(abs(d.y)+.35)*260.); c+=vec3(.9,.95,1.)*step(.9975,h21(sc))*uNight*smoothstep(.0,.25,h)*(.5+.5*sin(uTime*2.+h21(sc+3.)*40.));
+        float ab=sin(d.x*6.+fbm(d.xz*3.+uTime*.03)*5.)*.5+.5; c+=vec3(.15,1.,.55)*uAurora*uNight*smoothstep(.12,.35,h)*smoothstep(.75,.2,h)*pow(ab,6.)*fbm(vec2(d.x*20.,uTime*.1))*1.6;
         vec2 cp=d.xz/(max(h,0.)+.16)*1.1; float ci=fbm(cp*1.4+vec2(uTime*.004,0.))+.4*fbm(cp*4.);
         c=mix(c,vec3(.9,.92,.96),smoothstep(.66,1.05,ci)*.3*smoothstep(.02,.3,h));
         if(h<0.) c=skyCol(d);
@@ -195,8 +217,11 @@ export function createWorld(canvas) {
   // environment map for the PBR aircraft: the same sky, prefiltered for rough and glossy reflections
   try {
     const envScene = new THREE.Scene(), envSky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), sky.material); envScene.add(envSky);
-    const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(envScene, 0, 0.1, 200).texture; scene.environmentIntensity = 0.6; pmrem.dispose();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    // re-captured whenever the time of day changes, so reflections match the sky
+    refreshEnv = () => { const old = scene.environment; scene.environment = pmrem.fromScene(envScene, 0, 0.1, 200).texture; scene.environmentIntensity = 0.6; old?.dispose(); };
   } catch { /* no WebGL (tests): aircraft fall back to direct light */ }
+  setTime("day");
 
   // heights sampled per theatre: they displace the land mesh and tell the water how deep it is
   const heights = new Float32Array(MAP_RES * MAP_RES);
@@ -206,7 +231,7 @@ export function createWorld(canvas) {
   let builtTheatre = null;
   const landmarks = {};   // theatre id -> group of buildings, masts and friendly ships
   function buildTheatre(id) {
-    builtTheatre = id; applyStyle(id);
+    builtTheatre = id; applyStyle(id); U.uAurora.value = id === "arctic" ? 1 : 0;
     if (!landmarks[id]) buildLandmarks(id);
     for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) heights[j * MAP_RES + i] = terrainHeight((i / (MAP_RES - 1) * 2 - 1) * MAP_HALF, (j / (MAP_RES - 1) * 2 - 1) * MAP_HALF);
     depthTex.needsUpdate = true;
@@ -237,7 +262,7 @@ export function createWorld(canvas) {
         c=mix(c,vec3(.9,.93,.97)*(.92+.1*fine),max(uSnow*smoothstep(.6,.3,slope),smoothstep(uSnowLine,uSnowLine+8.,h+tex*6.)));
         float cloud=smoothstep(.56,.74,fbm(vW.xz*.0011+vec2(uTime*.006,uTime*.002)));   // drifting cloud shadows
         float sun=max(dot(ln,SUN),0.)*(1.-.55*cloud), ao=.78+.22*smoothstep(-.3,.3,b0-1.);
-        c*=((.3+.1*ln.y)*vec3(.82,.9,1.12)+1.35*sun*vec3(1.,.95,.86))*ao*(.88+.24*tex)*1.05;
+        c*=((.3+.1*ln.y)*uAmb+sun*uSunCol)*ao*(.88+.24*tex)*1.05;
         gl_FragColor=vec4(fogged(c,vW),1.); }` }));
   land.frustumCulled = false; scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U,
@@ -248,12 +273,13 @@ export function createWorld(canvas) {
         vec3 V=normalize(cameraPosition-vW); vec2 q=vW.xz*.035;
         float a=vn(q+vec2(t*.6,t*.3))+.5*vn(q*2.3-vec2(t*.5,t*.8)), b=vn(q+vec2(5.2-t*.4,1.3+t*.5))+.5*vn(q*2.3+vec2(t*.7,3.1));
         vec3 wn=normalize(vec3((a-.75)*.26*lod,1.,(b-.75)*.26*lod));
-        vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a);
+        vec3 L=(uSunCol*.7+uAmb*.4)/1.31;   // 1 by day, dim at dusk and night
+        vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a)*L;
         c=mix(c,skyCol(reflect(-V,wn))*.85,(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.65);
-        c=mix(c,vec3(.85,.9,.92),smoothstep(1.34,1.45,a+.4*vn(q*5.+t))*lod*.22*depth);   // whitecaps on open water
-        c+=vec3(3.,2.7,2.)*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
+        c=mix(c,vec3(.85,.9,.92)*L,smoothstep(1.34,1.45,a+.4*vn(q*5.+t))*lod*.22*depth);   // whitecaps on open water
+        c+=uSunCol*2.*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
         float surf=smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
-        c=mix(c,vec3(.7,.8,.82),clamp(surf,0.,1.)*.75);
+        c=mix(c,vec3(.7,.8,.82)*L,clamp(surf,0.,1.)*.75);
         gl_FragColor=vec4(fogged(c,vW),1.); }` }));
   scene.add(sea);
 
@@ -358,15 +384,15 @@ export function createWorld(canvas) {
     }
     cloudGeo.setAttribute("cP", new THREE.InstancedBufferAttribute(cp, 4)); }
   const clouds = new THREE.Mesh(cloudGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U,
-    vertexShader: `attribute vec4 cP;varying vec2 vU,vSun;varying float vD,vS,vH;const vec3 SUNV=vec3(-.4472,.4969,-.7354);
+    vertexShader: `uniform vec3 SUN;attribute vec4 cP;varying vec2 vU,vSun;varying float vD,vS,vH;
       void main(){vec4 mv=viewMatrix*vec4(cP.xyz,1.);mv.xy+=position.xy*cP.w*vec2(1.25,1.);vU=position.xy;vD=-mv.z;vS=cP.w;vH=cP.y;
-        vSun=normalize((viewMatrix*vec4(SUNV,0.)).xy+1e-4);gl_Position=projectionMatrix*mv;}`,
+        vSun=normalize((viewMatrix*vec4(SUN,0.)).xy+1e-4);gl_Position=projectionMatrix*mv;}`,
     fragmentShader: NOISE + `varying vec2 vU,vSun; varying float vD,vS,vH;
       void main(){ float n=vn(vU*2.2+vS)+.5*vn(vU*5.+vS*2.);
         float a=smoothstep(1.,.3,length(vU)+(.75-n)*.5)*smoothstep(-.95,-.55,vU.y+(n-.75)*.2)*smoothstep(1.,.75,max(abs(vU.x),abs(vU.y)));
         // bright on the sun side and the top, blue-grey underneath, a silver edge toward the sun
         float lit=clamp(.55+.45*dot(vU,vSun)+.35*vU.y+(n-.75)*.6,0.,1.);
-        vec3 c=mix(vec3(.42,.5,.64),vec3(1.,.98,.95),lit)+vec3(1.,.9,.75)*pow(max(dot(vU,vSun),0.),3.)*smoothstep(.5,.95,length(vU))*.35;
+        vec3 c=mix(HAZE*.7+uAmb*.12,uSunCol*.6+HAZE*.35,lit)+uSunCol*pow(max(dot(vU,vSun),0.),3.)*smoothstep(.5,.95,length(vU))*.15;
         gl_FragColor=vec4(hazed(c,vD),a*.8*smoothstep(20.,vS*1.4,vD)*exp(-vD*.0002)); }` }));
   clouds.frustumCulled = false; clouds.renderOrder = 3; scene.add(clouds);
 
@@ -397,7 +423,9 @@ export function createWorld(canvas) {
   const placeShadow = (sh, o, size) => {
     const ground = Math.max(0, terrainHeight(o.x, o.z)), alt = o.y - ground, k = 1 - alt / 260;
     sh.visible = k > 0; if (!sh.visible) return;
-    sh.position.set(o.x + 0.9 * alt, ground + 0.6, o.z + 1.48 * alt);   // cast away from the sun (SUN in the shaders) sh.scale.set(size * (1 + alt / 200), 1, size * (1 + alt / 200)); sh.material.opacity = 0.55 * k * k;
+    // cast away from the sun (or moon); fainter when the light is low
+    sh.position.set(o.x - sunDir.x / sunDir.y * alt, ground + 0.6, o.z - sunDir.z / sunDir.y * alt);
+    sh.scale.set(size * (1 + alt / 200), 1, size * (1 + alt / 200)); sh.material.opacity = 0.55 * k * k * shadowK;
   };
   // wingtip vortices: thin white trails off the player's wingtips in hard turns and at full boost
   const tipTrails = [makeTrail(26, [1.4, 1.5, 1.6]), makeTrail(26, [1.4, 1.5, 1.6])], tipV = new THREE.Vector3();
@@ -440,11 +468,11 @@ export function createWorld(canvas) {
     fragmentShader: "uniform sampler2D t;uniform vec2 px;uniform float thr;varying vec2 vUv;vec3 s(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;}void main(){vec3 c=(s(0.,0.)*4.+s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))/8.;if(thr>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(thr,thr+.7,l);c=min(c,vec3(14.));}gl_FragColor=vec4(c,1.);}" });
   const upMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, add: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS,
     fragmentShader: "uniform sampler2D t,add;uniform vec2 px;varying vec2 vUv;vec3 s(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;}void main(){vec3 c=(s(-2.,0.)+s(2.,0.)+s(0.,-2.)+s(0.,2.)+2.*(s(-1.,1.)+s(1.,1.)+s(-1.,-1.)+s(1.,-1.)))/12.;gl_FragColor=vec4(c+texture2D(add,vUv).rgb,1.);}" });
-  const finalMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, b: { value: null }, uHull: { value: 1 }, uHit: { value: 0 }, uTime: U.uTime }, vertexShader: QUAD_VS,
-    fragmentShader: `uniform sampler2D t,b;uniform float uHull,uHit,uTime;varying vec2 vUv;
+  const finalMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, b: { value: null }, uHull: { value: 1 }, uHit: { value: 0 }, uExp: { value: 1 }, uTime: U.uTime }, vertexShader: QUAD_VS,
+    fragmentShader: `uniform sampler2D t,b;uniform float uHull,uHit,uTime,uExp;varying vec2 vUv;
       float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-      void main(){vec2 d=vUv-.5;vec3 c=texture2D(t,vUv).rgb+texture2D(b,vUv).rgb*.16;
+      void main(){vec2 d=vUv-.5;vec3 c=(texture2D(t,vUv).rgb+texture2D(b,vUv).rgb*.16)*uExp;
         float R=mix(.62,1.3,uHull);c*=mix(.1,1.,smoothstep(R,R-.6,length(d)*1.25))*1.1;c+=vec3(1.,.08,.3)*uHit*(.1+dot(d,d)*2.2);
         c=aces(c);float g=dot(c,vec3(.3,.59,.11));c=clamp(mix(vec3(g),c,1.12),0.,1.);
         gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h21(vUv*917.+fract(uTime)*31.)-.5)*.014,1.);}` });
@@ -512,6 +540,7 @@ export function createWorld(canvas) {
       const p = state.player, playing = state.phase === "playing";
       U.uTime.value = state.t; adaptResolution(dt);
       if (state.theatre && state.theatre !== builtTheatre) buildTheatre(state.theatre);
+      if ((state.timeOfDay || "day") !== builtTime) setTime(state.timeOfDay || "day");
       for (const e of events) {
         if (e.type === "hit") burst(e, 5, 30, 0.4, [4, 3, 1.5]);
         else if (e.type === "pickup") burst(e, 40, 45, 0.8, [0.7, 2.2, 2.6]);
@@ -528,7 +557,9 @@ export function createWorld(canvas) {
         else if (e.type === "over") blast(e, 110);
       }
       if (shownAircraft !== state.aircraftId) { shownAircraft = state.aircraftId; playerMeshes.forEach((m, i) => { if (i !== shownAircraft) m.visible = false; }); }
-      const own = playerMeshes[state.aircraftId]; own.visible = view.chase && playing; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
+      const title = state.phase === "title";
+      const own = playerMeshes[state.aircraftId]; own.visible = (view.chase && playing) || title; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
+      for (const m of playerMeshes) if (m !== own) m.visible = false;
       if (playing) placeShadow(shadows[0], p, 14); else shadows[0].visible = false;
       // vortices show while pulling hard (bank) or boosting; positions come from the posed mesh's wingtips
       const pull = playing && view.chase && (Math.abs(p.bank) > 0.55 || p.speed > state.tune.speed * 1.25);
@@ -554,6 +585,7 @@ export function createWorld(canvas) {
           return;
         }
         m.scale.setScalar(e.boss ? 3.1 : e.ace ? 1.9 : 1.5); pose(m, e, e.bank); spin(m, dt); placeShadow(shadows[i + 1], e, e.boss ? 30 : 14);
+        if (hurt > 0.75 && emit(30, dt)) puff(e.x - e.fx * 3, e.y - e.fy * 3, e.z - e.fz * 3, jit(2), 1, jit(2), 0.3, 1.4, 2.5, 0.9, [3.2, 1.3, 0.35]);
         if (hurt > 0.45 && emit(26 * hurt, dt)) puff(e.x - e.fx * 4 + jit(1.5), e.y - e.fy * 4 + jit(1.5), e.z - e.fz * 4 + jit(1.5), jit(3), 2, jit(3), 1.6, 1.6, 3.2, 0.55 * hurt, hurt > 0.75 ? [0.04, 0.035, 0.03] : [0.3, 0.3, 0.32]);
         v.set(e.x - e.fx * 2.6, e.y - e.fy * 2.6, e.z - e.fz * 2.6); if (!tr.live) { tr.live = true; tr.reset(v); } tr.push(v);
       });
@@ -578,6 +610,7 @@ export function createWorld(canvas) {
       if (playing && view.chase) {
         const rl = Math.hypot(p.fz, p.fx) || 1, sx = -p.fz / rl, sz = p.fx / rl, hullK = p.hull / state.tune.hull;
         if (view.boost && emit(40, dt)) for (const side of [1, -1]) puff(p.x - p.fx * 3 + sx * 5.2 * side, p.y - p.fy * 3, p.z - p.fz * 3 + sz * 5.2 * side, 0, 0, 0, 0.7, 0.5, 1.6, 0.35, [0.9, 0.93, 0.97]);
+        if (hullK < 0.25 && emit(35, dt)) puff(p.x - p.fx * 5 + jit(0.6), p.y - p.fy * 5, p.z - p.fz * 5 + jit(0.6), jit(2), 1, jit(2), 0.35, 1.2, 2.5, 0.9, [3.2, 1.3, 0.35]);   // flames
         if (hullK < 0.4 && emit(30 * (1 - hullK), dt)) puff(p.x - p.fx * 6 + jit(1), p.y - p.fy * 6 + jit(1), p.z - p.fz * 6 + jit(1), jit(3), 2, jit(3), 1.4, 1.4, 3, 0.5, [0.08, 0.075, 0.07]);
       }
       state.pickups.forEach((k, i) => {
@@ -598,11 +631,13 @@ export function createWorld(canvas) {
       // camera: behind the aircraft, or the pilot's head rolling with it
       shake *= Math.exp(-dt * 5); hit *= Math.exp(-dt * 4);
       const boostK = clamp((p.speed - state.tune.speed) / (state.tune.boost - state.tune.speed), 0, 1);
-      if (view.chase && state.phase !== "over") camPos.lerp(v.set(p.x - p.fx * 25, p.y - p.fy * 25 + 6.5, p.z - p.fz * 25), Math.min(1, dt * 9));
+      if (title && !reduced) { const a = state.t * 0.18; camPos.set(p.x + Math.cos(a) * 34, p.y + 7 + Math.sin(a * 0.7) * 4, p.z + Math.sin(a) * 34); }   // slow showcase orbit
+      else if (view.chase && state.phase !== "over") camPos.lerp(v.set(p.x - p.fx * 25, p.y - p.fy * 25 + 6.5, p.z - p.fz * 25), Math.min(1, dt * 9));
       else camPos.set(p.x + p.fx * 1.4, p.y + p.fy * 1.4 + 0.8, p.z + p.fz * 1.4);
       const sh = reduced ? 0 : shake * 0.8;
       camera.position.set(camPos.x + (Math.random() - 0.5) * sh, camPos.y + (Math.random() - 0.5) * sh, camPos.z + (Math.random() - 0.5) * sh);
-      camera.rotation.set(p.pitch - (view.chase ? 0.1 : 0), -p.yaw, -p.bank * (reduced ? 0.12 : view.chase ? 0.25 : 0.4));
+      if (title && !reduced) camera.lookAt(p.x, p.y + 1, p.z);
+      else camera.rotation.set(p.pitch - (view.chase ? 0.1 : 0), -p.yaw, -p.bank * (reduced ? 0.12 : view.chase ? 0.25 : 0.4));
       const fov = 74 + boostK * 10; if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld(); sky.position.copy(camera.position); sea.position.set(camera.position.x, 0, camera.position.z);
 
@@ -612,7 +647,7 @@ export function createWorld(canvas) {
       let acc = down[LEVELS - 1];
       for (let i = LEVELS - 2; i >= 0; i--) { upMat.uniforms.t.value = acc.texture; upMat.uniforms.add.value = down[i].texture; upMat.uniforms.px.value.set(1 / acc.width, 1 / acc.height); pass(upMat, up[i]); acc = up[i]; }
       finalMat.uniforms.t.value = rtScene.texture; finalMat.uniforms.b.value = acc.texture;
-      finalMat.uniforms.uHull.value = playing ? 0.45 + 0.55 * p.hull / state.tune.hull : 1; finalMat.uniforms.uHit.value = hit;
+      finalMat.uniforms.uHull.value = playing ? 0.45 + 0.55 * p.hull / state.tune.hull : 1; finalMat.uniforms.uHit.value = hit; finalMat.uniforms.uExp.value = finalExposure;
       pass(finalMat, null);
     },
     dispose() {

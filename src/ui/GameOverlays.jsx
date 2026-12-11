@@ -6,6 +6,7 @@ import { RANKS, rankFor } from "../game/progress.js";
 import { Pip } from "./Pip.jsx";
 import { DailyCard } from "./DailyCard.jsx";
 import { ContractsCard } from "./ContractsCard.jsx";
+import { CountUp } from "./CountUp.jsx";
 import { modifierFor } from "../game/daily.js";
 
 const STATS = [["AGILITY", (s) => s.agility / 1.28], ["GUNS", (s) => s.guns / 1.25], ["ARMOUR", (s) => s.hull / 130]];
@@ -49,7 +50,7 @@ function Liveries({ selected, onSelect, xp }) {
   );
 }
 
-const EMBLEM = { strait: "🏝️", midway: "⚓", britain: "🛡️", pearl: "🌺", kure: "🌸", bodenplatte: "❄️", korea: "⛰️", hanoi: "⭐", aurora: "🌌", neon: "🌃" };
+export const EMBLEM = { strait: "🏝️", midway: "⚓", britain: "🛡️", pearl: "🌺", kure: "🌸", bodenplatte: "❄️", korea: "⛰️", hanoi: "⭐", aurora: "🌌", neon: "🌃" };
 
 function Campaigns({ campaign, onChange }) {
   return (
@@ -116,8 +117,8 @@ export function GameOverlays({ contracts, logCount, onOpenLogbook, hud, best, ne
             {won && <div className="stars big" aria-label={`${hud.stars} of 3 stars`}>{[0, 1, 2].map((k) => <i key={k} className={k < hud.stars ? "on" : ""}>★</i>)}</div>}
             <h2>{finale ? FINALE[campaignOf(hud.mission).id] : over && hud.reason === "target" ? REASONS.target(goalName) : `${hud.kills} ${hud.kills === 1 ? "target" : "targets"} down`}</h2>
             <div className="results">
-              <div><small>SCORE</small><b>{hud.score.toLocaleString("en-US")}</b></div>
-              <div><small>KILLS</small><b>{hud.kills}</b></div>
+              <div><small>SCORE</small><b><CountUp value={hud.score} reduced={reducedMotion} /></b></div>
+              <div><small>KILLS</small><b><CountUp value={hud.kills} ms={600} reduced={reducedMotion} /></b></div>
               <div><small>WAVE</small><b>{hud.wave}</b></div>
               <div><small>BEST</small><b>{best.toLocaleString("en-US")}</b></div>
             </div>

@@ -202,9 +202,10 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   const toggleView = useCallback(() => setChase((value) => !value), []);
   // show a theatre behind the title or a film; the renderer rebuilds the terrain when it sees the change
   // and fly that campaign's fighters in the title flyover
-  const preview = useCallback((id, fighter = null) => {
+  const preview = useCallback((id, fighter = null, time = "day", aircraftId = null) => {
     const st = stateRef.current; if (st.phase === "playing") return;
-    st.theatre = setTheatre(id);
+    st.theatre = setTheatre(id); st.timeOfDay = time;
+    if (st.phase === "title" && aircraftId != null) st.aircraftId = aircraftId;
     if (st.phase === "title") st.enemies.forEach((e, i) => { e.type = fighter ?? i % 4; });
   }, []);
   const touch = useRef({

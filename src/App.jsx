@@ -14,6 +14,8 @@ import { readStore, writeStore } from "./storage.js";
 import { applyRun, cleanContracts } from "./game/contracts.js";
 import { cleanLogbook, logRun } from "./game/logbook.js";
 import { Logbook } from "./ui/Logbook.jsx";
+import { MissionIntro } from "./ui/MissionIntro.jsx";
+import { EMBLEM } from "./ui/GameOverlays.jsx";
 import { shouldIgnoreKey } from "./input.js";
 
 const storedAircraft = () => { const id = Number(readStore("strait-aircraft", 0)); return Number.isInteger(id) && id >= 0 && id < AIRCRAFT.length ? id : 0; };
@@ -88,13 +90,22 @@ export function App() {
     if (f?.then === "play") start(flying, f.mission);
   };
   // the title and the films show the chosen campaign's theatre behind them
-  useEffect(() => { if (hud.phase !== "playing") preview(camp.theatre, camp.fighter); }, [camp.theatre, camp.fighter, hud.phase, preview]);
+  const showTime = (mission >= 0 && MISSIONS[mission].time) || camp.time || "day";
+  useEffect(() => { if (hud.phase !== "playing") preview(camp.theatre, camp.fighter, showTime, flying); }, [camp.theatre, camp.fighter, showTime, flying, hud.phase, preview]);
   padRef.current = (command) => {
     if (film) { if (command === "start") endFilm(); return; }
     if (command === "view") toggleView();
     else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else begin(); }
   };
 
+  // the title card shown as each run begins
+  const [intro, setIntro] = useState(null);
+  useEffect(() => {
+    if (hud.phase !== "playing" || hud.score !== 0 || hud.wave > 1) return;
+    const m = MISSIONS[hud.mission], c = m ? CAMPAIGNS.find((q) => q.id === m.campaign) : null;
+    const g = m?.goal, goal = g?.type === "target" ? `Protect ${g.target.name}` : g?.type === "timer" ? `${g.label} ${g.seconds}s` : m ? "Clear every wave" : dailyRun ? modifierFor(dailyRun).name : "Survive as long as you can";
+    setIntro({ at: performance.now(), emblem: EMBLEM[c?.id ?? "strait"], eyebrow: c ? `${c.name.toUpperCase()} · ${c.year}` : dailyRun ? "DAILY SORTIE" : "SURVIVAL", name: m?.name ?? (dailyRun ? "Daily Sortie" : "Survival"), goal, time: (m && (m.time || c.time)) || "day" });
+  }, [hud.phase === "playing" && hud.score === 0 && hud.wave <= 1]);   // eslint-disable-line react-hooks/exhaustive-deps -- once as each run starts
   const runStartBestRef = useRef(best);
   useEffect(() => { if (hud.phase === "playing") runStartBestRef.current = best; }, [hud.phase, best]);
   useEffect(() => { writeStore("strait-sound", soundEnabled); }, [soundEnabled]);
@@ -164,6 +175,7 @@ export function App() {
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
       {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
       <Logbook ids={logbook} open={logbookOpen} onClose={() => setLogbookOpen(false)} />
+      {hud.phase === "playing" && <MissionIntro intro={intro} />}
       <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission))} onQuit={quit} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
@@ -188,9 +200,9 @@ export function App() {
         onAircraftChange={pickAircraft}
         soundEnabled={soundEnabled}
         onSoundChange={setSoundEnabled}
-        reducedMotion={reducedMotion}
         onReducedMotionChange={setReducedMotion}
         daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
+        reducedMotion={reducedMotion}
         contracts={contractsToday}
         logCount={logbook.length}
         onOpenLogbook={() => setLogbookOpen(true)}
