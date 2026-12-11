@@ -1,10 +1,14 @@
 // Interface language: English, Vietnamese or Japanese. `t("English text", { n: 3 })` returns the translation,
 // falling back to the English text, with {name} placeholders filled in. Mission briefs and the story films stay in English.
 import { readStore, writeStore } from "./storage.js";
+import viContent from "./content/vi.js";
+import jaContent from "./content/ja.js";
 
 export const LANGS = [{ id: "en", name: "English" }, { id: "vi", name: "Tiếng Việt" }, { id: "ja", name: "日本語" }];
 
 const VI = {
+  "Workshop": "Xưởng", "WORKSHOP": "XƯỞNG NÂNG CẤP", "Engine": "Động cơ", "Armour": "Giáp", "+4% speed": "+4% tốc độ", "+8% hull": "+8% độ bền", "+8% gun damage": "+8% sát thương súng", "MAX": "TỐI ĐA",
+  "REPLAY": "PHÁT LẠI", "Skip": "Bỏ qua", "Replay last kill": "Xem lại pha hạ địch cuối", "Narration": "Thuyết minh", "Locked: {hint}": "Chưa mở: {hint}",
   "Take off": "Cất cánh", "Fly again": "Bay lại", "Next mission": "Màn tiếp theo", "Sound": "Âm thanh", "Story films": "Phim lịch sử", "Reduced motion": "Giảm chuyển động", "Language": "Ngôn ngữ",
   "SCORE": "ĐIỂM", "KILLS": "HẠ", "WAVE": "ĐỢT", "BEST": "KỶ LỤC", "ENDLESS": "VÔ TẬN", "Survival": "Sinh tồn", "LOCKED": "KHÓA", "MISSION {n}": "MÀN {n}",
   "Watch the story ›": "Xem phim ›", "MISSION COMPLETE": "HOÀN THÀNH", "MISSION FAILED": "THẤT BẠI", "SHOT DOWN": "BỊ BẮN RƠI", "NEW BEST": "KỶ LỤC MỚI", "TODAY'S BEST": "KỶ LỤC HÔM NAY",
@@ -30,6 +34,8 @@ const VI = {
 };
 
 const JA = {
+  "Workshop": "工房", "WORKSHOP": "工房", "Engine": "エンジン", "Armour": "装甲", "+4% speed": "速度 +4%", "+8% hull": "耐久 +8%", "+8% gun damage": "機銃威力 +8%", "MAX": "最大",
+  "REPLAY": "リプレイ", "Skip": "スキップ", "Replay last kill": "最後の撃墜をリプレイ", "Narration": "ナレーション", "Locked: {hint}": "未獲得: {hint}",
   "Take off": "離陸", "Fly again": "もう一度", "Next mission": "次のミッション", "Sound": "サウンド", "Story films": "ストーリー映像", "Reduced motion": "動きを減らす", "Language": "言語",
   "SCORE": "スコア", "KILLS": "撃墜", "WAVE": "ウェーブ", "BEST": "ベスト", "ENDLESS": "エンドレス", "Survival": "サバイバル", "LOCKED": "ロック中", "MISSION {n}": "ミッション {n}",
   "Watch the story ›": "ストーリーを見る ›", "MISSION COMPLETE": "ミッション完了", "MISSION FAILED": "ミッション失敗", "SHOT DOWN": "撃墜された", "NEW BEST": "自己ベスト", "TODAY'S BEST": "今日のベスト",
@@ -64,3 +70,8 @@ export function t(text, vars) {
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
   return out;
 }
+
+const CONTENT = { vi: viContent, ja: jaContent };
+// Translated content: tc("briefs", missionId), tc("scenes", "midway-attack#0") -> [title, body], tc("ranks", 2)...
+// Returns undefined in English or when there is no translation, so callers fall back to the English source.
+export function tc(section, key) { return CONTENT[lang]?.[section]?.[key]; }

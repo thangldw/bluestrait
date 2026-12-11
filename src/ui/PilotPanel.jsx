@@ -1,4 +1,7 @@
 import { MEDALS, rankFor } from "../game/progress.js";
+import { t, tc } from "../i18n.js";
+
+const medalText = (m) => { const tr = tc("medals", m.id); return tr ? { name: tr[0], hint: tr[1] } : m; };
 
 // Rank badge with XP bar, and the medal shelf (locked medals show their hint).
 export function PilotPanel({ profile, lastRun }) {
@@ -9,8 +12,8 @@ export function PilotPanel({ profile, lastRun }) {
       <div className="pilot-rank">
         <span className="rank-badge" aria-hidden="true">{"★".repeat(Math.min(3, rank.index % 3 + 1))}</span>
         <div>
-          <small>PILOT RANK {rank.index + 1}</small>
-          <b>{rank.name}</b>
+          <small>{t("PILOT RANK {n}", { n: rank.index + 1 })}</small>
+          <b>{tc("ranks", rank.index) || rank.name}</b>
         </div>
         <div className="pilot-xp">
           <div className="track" role="progressbar" aria-label="Experience to next rank" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(rank.progress * 100)}>
@@ -24,10 +27,10 @@ export function PilotPanel({ profile, lastRun }) {
         {MEDALS.map((m) => {
           const owned = profile.medals.includes(m.id);
           return (
-            <li key={m.id} className={`medal ${owned ? "owned" : ""} ${fresh.has(m.id) ? "fresh" : ""}`} title={`${m.name}: ${m.hint}`}>
+            <li key={m.id} className={`medal ${owned ? "owned" : ""} ${fresh.has(m.id) ? "fresh" : ""}`} title={`${medalText(m).name}: ${medalText(m).hint}`}>
               <span aria-hidden="true">{m.icon}</span>
-              <small>{owned ? m.name : "?"}</small>
-              <span className="visually-hidden">{owned ? `${m.name}, earned` : `Locked: ${m.hint}`}</span>
+              <small>{owned ? medalText(m).name : "?"}</small>
+              <span className="visually-hidden">{owned ? medalText(m).name : t("Locked: {hint}", { hint: medalText(m).hint })}</span>
             </li>
           );
         })}

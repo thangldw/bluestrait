@@ -16,6 +16,7 @@ import { cleanLogbook, logRun } from "./game/logbook.js";
 import { Logbook } from "./ui/Logbook.jsx";
 import { MissionIntro } from "./ui/MissionIntro.jsx";
 import { LANGS, getLang, setLang, t } from "./i18n.js";
+import { buy, cleanWorkshop, earn } from "./game/workshop.js";
 import { EMBLEM } from "./ui/GameOverlays.jsx";
 import { shouldIgnoreKey } from "./input.js";
 
@@ -55,8 +56,9 @@ export function App() {
   const chooseCampaign = (id) => { const list = missionsOf(id); setMission(list[Math.min(list.length, unlocked[id] ?? 1) - 1].index); };
   // historical missions fly that campaign's aircraft: the player's pick, unless the mission needs the bomber
   const [picks, setPicks] = useState(() => { try { return JSON.parse(readStore("strait-picks", "{}")) || {}; } catch { return {}; } });
-  const roster = camp.aircraft, aircraftLocked = mission >= 0 && needsBombs(mission);
-  const flying = campaign === "strait" ? aircraftId : aircraftLocked ? MISSIONS[mission].aircraft : roster.includes(picks[campaign]) ? picks[campaign] : MISSIONS[mission].aircraft;
+  const lockedTo = mission >= 0 && MISSIONS[mission].lockAircraft ? MISSIONS[mission].aircraft : null;
+  const roster = lockedTo != null ? [lockedTo] : camp.aircraft, aircraftLocked = lockedTo != null || (mission >= 0 && needsBombs(mission));
+  const flying = campaign === "strait" ? aircraftId : lockedTo != null ? lockedTo : aircraftLocked ? MISSIONS[mission].aircraft : roster.includes(picks[campaign]) ? picks[campaign] : MISSIONS[mission].aircraft;
   const pickAircraft = (id) => { if (campaign === "strait") setAircraftId(id); else setPicks((p) => { const next = { ...p, [campaign]: id }; writeStore("strait-picks", JSON.stringify(next)); return next; }); };
   const [touchUi] = useState(coarsePointer);
   const [stars, setStars] = useState(storedStars);
@@ -70,6 +72,8 @@ export function App() {
   const [dailyResult, setDailyResult] = useState(null);
   const today = tokyoDay();
   const [storyEnabled, setStoryEnabled] = useState(() => readStore("strait-story", "true") !== "false");
+  const [narration, setNarration] = useState(() => readStore("strait-narration", "true") !== "false");
+  useEffect(() => { writeStore("strait-narration", narration); }, [narration]);
   const [film, setFilm] = useState(null);   // { mission, then: "play" | "back" } while a story film is showing
   // campaign missions open with their story film unless films are turned off
   useEffect(() => { writeStore("strait-story", storyEnabled); }, [storyEnabled]);
@@ -78,23 +82,27 @@ export function App() {
   const livery = liveryUnlocked(liveryById(liveryId), rankFor(profile.xp).index) ? liveryById(liveryId) : LIVERIES[0];
   useEffect(() => { writeStore("strait-livery", livery.id); }, [livery.id]);
   const [medalToast, setMedalToast] = useState({ text: "", at: 0 });
+  const [workshop, setWorkshop] = useState(() => { try { return cleanWorkshop(JSON.parse(readStore("strait-workshop", "null"))); } catch { return cleanWorkshop(null); } });
+  const saveWorkshop = (w) => { setWorkshop(w); writeStore("strait-workshop", JSON.stringify(w)); };
+  const buyPart = (part) => saveWorkshop(buy(workshop, part));
   const [lang, setLangState] = useState(getLang);
   const changeLang = (id) => { setLang(id); setLangState(getLang()); };
   const [contracts, setContracts] = useState(() => { try { return cleanContracts(JSON.parse(readStore("strait-contracts", "null")), tokyoDay()); } catch { return cleanContracts(null, tokyoDay()); } });
   const [logbook, setLogbook] = useState(() => { try { return cleanLogbook(JSON.parse(readStore("strait-logbook", "[]"))); } catch { return []; } });
   const [logbookOpen, setLogbookOpen] = useState(false);
   const contractsToday = contracts.day === today ? contracts : cleanContracts(null, today);
-  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
-  const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };
+  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
+  const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };   // no upgrades: the Daily Sortie is the same for everyone
   const begin = () => {
-    setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission); };
+    setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission, null, workshop); };
   const endFilm = () => {
     const f = film; setFilm(null);
-    if (f?.then === "play") start(flying, f.mission);
+    if (f?.then === "play") start(flying, f.mission, null, workshop);
   };
   // the title and the films show the chosen campaign's theatre behind them
   const showTime = (mission >= 0 && MISSIONS[mission].time) || camp.time || "day";
-  useEffect(() => { if (hud.phase !== "playing") preview(camp.theatre, camp.fighter, showTime, flying); }, [camp.theatre, camp.fighter, showTime, flying, hud.phase, preview]);
+  const showTheatre = (mission >= 0 && MISSIONS[mission].theatre) || camp.theatre, showFighter = (mission >= 0 ? MISSIONS[mission].fighter : undefined) ?? camp.fighter;
+  useEffect(() => { if (hud.phase !== "playing") preview(showTheatre, showFighter, showTime, flying); }, [showTheatre, showFighter, showTime, flying, hud.phase, preview]);
   padRef.current = (command) => {
     if (film) { if (command === "start") endFilm(); return; }
     if (command === "view") toggleView();
@@ -149,6 +157,7 @@ export function App() {
     if (lb.added.length) { setLogbook(lb.list); writeStore("strait-logbook", JSON.stringify(lb.list)); }
     if (c.completed.length || lb.added.length) setMedalToast({ text: c.bonus ? "ALL CONTRACTS DONE · PIP'S GIFT" : c.completed.length ? `CONTRACT · ${c.completed[0].text.toUpperCase()}` : `NEW IN LOGBOOK · ${AIRCRAFT[lb.added[lb.added.length - 1]].name.toUpperCase()}`, at: performance.now() });
     const gain = xpForScore(hud.score) + c.xp, next = { ...profile, xp: profile.xp + gain };
+    saveWorkshop(earn(workshop, gain));   // credits for the workshop come with the XP
     setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
     setLastRun((r) => ({ medals: r?.medals ?? [], xp: gain, contractXp: c.xp, logged: lb.added, rankUp: rankFor(next.xp).index > rankFor(profile.xp).index }));
   }, [hud.phase]);   // eslint-disable-line react-hooks/exhaustive-deps -- bank once per run end, with that moment's score and profile
@@ -178,13 +187,14 @@ export function App() {
   }, [toggleView, start, flying, mission, hud.phase, paused, setPaused, storyEnabled]);   // eslint-disable-line react-hooks/exhaustive-deps -- begin() reads these
 
   return (
-    <main className={`game phase-${hud.phase} ${paused ? "is-paused" : ""} ${film ? "film-on" : ""} ${reducedMotion ? "reduced-motion" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
+    <main className={`game phase-${hud.phase} ${paused ? "is-paused" : ""} ${film ? "film-on" : ""} ${reducedMotion ? "reduced-motion" : ""} ${replaying ? "replaying" : ""} ${touchUi ? "touch" : ""}`} aria-label="Blue Strait">
       <canvas ref={canvasRef} className="game-canvas" aria-hidden="true" />
       <canvas ref={overlayRef} className="overlay-canvas" aria-hidden="true" />
-      {film && <StoryFilm mission={film.mission} onDone={endFilm} />}
+      {film && <StoryFilm mission={film.mission} onDone={endFilm} narrate={narration} />}
       <Logbook ids={logbook} open={logbookOpen} onClose={() => setLogbookOpen(false)} />
       {hud.phase === "playing" && <MissionIntro intro={intro} />}
-      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission))} onQuit={quit} onPhoto={savePhoto} />
+      {replaying && <div className="replay-badge" role="status"><span>● {t("REPLAY")}</span><button type="button" onClick={stopReplay}>{t("Skip")} ›</button></div>}
+      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission, null, workshop))} onQuit={quit} onPhoto={savePhoto} />
       <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
       <GameOverlays
         hud={hud}
@@ -214,6 +224,11 @@ export function App() {
         lang={lang}
         onLangChange={changeLang}
         langs={LANGS}
+        onReplay={(hud.phase === "over" || hud.phase === "won") && canReplay() ? replay : null}
+        narration={narration}
+        onNarrationChange={setNarration}
+        workshop={workshop}
+        onBuyPart={buyPart}
         contracts={contractsToday}
         logCount={logbook.length}
         onOpenLogbook={() => setLogbookOpen(true)}

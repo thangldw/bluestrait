@@ -10,13 +10,17 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // 1940s aircraft fly slower; they carry bombs (if any) instead of missiles and have no radar lock.
-function tuneFor(aircraftId) {
+const lvl = (v) => Math.min(5, Math.max(0, Math.floor(Number(v) || 0)));
+// `up`: workshop upgrade levels { engine, armor, guns }, 0-5 each.
+function tuneFor(aircraftId, up = null) {
   // eras: modern jets 1; "future" faster; "korea"/"ww2" have no missiles; "ww2" may carry bombs instead
   const a = AIRCRAFT[aircraftId], s = a.stats, k = CFG.eraSpeeds[a.era] ?? 1, bombs = a.bombs || 0;
   const missiles = bombs || (a.missiles ?? (a.era === "ww2" || a.era === "korea" ? 0 : CFG.missiles));
-  return { speed: (CFG.baseSpeed + CFG.speedPerAgility * s.agility) * k, boost: (CFG.baseBoost + CFG.boostPerAgility * s.agility) * k,
+  const t = { speed: (CFG.baseSpeed + CFG.speedPerAgility * s.agility) * k, boost: (CFG.baseBoost + CFG.boostPerAgility * s.agility) * k,
     yawRate: CFG.yawRate * s.agility, pitchRate: CFG.pitchRate * s.agility, hull: s.hull, gunRate: CFG.gunRate * s.guns,
-    era: a.era || "jet", bombs, missiles, radar: missiles > 0 && !bombs };
+    era: a.era || "jet", bombs, missiles, radar: missiles > 0 && !bombs, gunDmg: 1 + 0.08 * lvl(up?.guns) };
+  t.speed *= 1 + 0.04 * lvl(up?.engine); t.boost *= 1 + 0.04 * lvl(up?.engine); t.hull = Math.round(t.hull * (1 + 0.08 * lvl(up?.armor)));
+  return t;
 }
 function makeRng(state) {
   return () => { state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0; return state.seed / 4294967296; };
@@ -46,9 +50,9 @@ export function createGameState(seed, aircraftId = 0) {
 
 // mission < 0 is the endless survival run; otherwise an index into MISSIONS.
 // `mod` is a Daily Sortie modifier id (daily.js) or null; it only applies to Survival.
-export function startRun(state, aircraftId = state.aircraftId, mission = -1, mod = null) {
-  const tune = tuneFor(aircraftId), m = MISSIONS[mission] ? mission : -1, camp = m >= 0 ? campaignOf(m) : CAMPAIGNS[0];
-  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, mission: m, mod: m >= 0 ? null : mod, campaign: camp.id, theatre: setTheatre(camp.theatre), timeOfDay: (m >= 0 && (MISSIONS[m].time || camp.time)) || "day", goalT: 0, leaked: 0, reason: null, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
+export function startRun(state, aircraftId = state.aircraftId, mission = -1, mod = null, upgrades = null) {
+  const tune = tuneFor(aircraftId, upgrades), m = MISSIONS[mission] ? mission : -1, camp = m >= 0 ? campaignOf(m) : CAMPAIGNS[0];
+  Object.assign(state, { phase: "playing", t: 0, aircraftId, tune, mission: m, mod: m >= 0 ? null : mod, campaign: camp.id, theatre: setTheatre((m >= 0 && MISSIONS[m].theatre) || camp.theatre), timeOfDay: (m >= 0 && (MISSIONS[m].time || camp.time)) || "day", goalT: 0, leaked: 0, reason: null, wave: 0, waveSize: 0, pause: 1.2, score: 0, kills: 0, streak: 0, streakT: 0, attackers: 0, player: newPlayer(tune) });
   for (const e of state.enemies) e.alive = false;
   for (const b of state.bullets) b.alive = false;
   for (const m of state.missiles) m.alive = false;
@@ -76,7 +80,7 @@ function dropPickup(state, e) {
 
 // Decor carriers are there to be found, not sunk, so they never count.
 export const hostileCount = (state) => state.enemies.reduce((n, e) => n + (e.alive && !e.decor ? 1 : 0), 0);
-const eraK = (state) => CAMPAIGNS.find((c) => c.id === state.campaign)?.speed ?? 1;
+const eraK = (state) => MISSIONS[state.mission]?.speed ?? CAMPAIGNS.find((c) => c.id === state.campaign)?.speed ?? 1;
 
 // Where a bomber stream starts: about 1150 out from its target, from the enemy's side (negative z), inside the arena.
 function bomberStart(t, rng, k) {
@@ -113,7 +117,9 @@ function spawnWave(state, rng, events) {
       hp: kind.hull, max: kind.hull, speed: kind.speed * (ground ? 1 : k), turn: kind.turn || 0, mode: "flank", modeT: 0, fireT: 1 + rng() * 2, burst: 0, bank: 0 });
     if (state.mod === "swarm" && kindName === "air") { e.hp = e.max = Math.round(kind.hull * 0.6); }
     // later missions of a campaign field tougher, slightly faster enemies that open fire sooner
-    if (mission && mission.campaign !== "strait" && !ground) { const t = tierOf(state.mission); e.hp = e.max = Math.round(e.hp * (1 + 0.12 * t)); e.speed *= 1 + 0.025 * t; e.fireT *= 1 - 0.08 * t; }
+    // an Ace Duel's opponent: one named ace with a much tougher airframe
+    if (mission?.duel && kindName === "ace") { e.hp = e.max = Math.round(e.hp * mission.duel.hull); e.name = mission.duel.name; } else e.name = null;
+    if (mission && mission.campaign !== "strait" && !mission.duel && !ground) { const t = tierOf(state.mission); e.hp = e.max = Math.round(e.hp * (1 + 0.12 * t)); e.speed *= 1 + 0.025 * t; e.fireT *= 1 - 0.08 * t; }
     if (ground && fleet) {
       // a loose box formation around the fleet centre, all on the same course
       const i = nFleet++, side = (i % 2 ? 1 : -1) * Math.ceil(i / 2), c = Math.cos(fleet.heading), s = Math.sin(fleet.heading);
@@ -365,7 +371,7 @@ export function stepGame(state, input, dt) {
     const ox = b.x, oy = b.y, oz = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     const mx = (ox + b.x) / 2, my = (oy + b.y) / 2, mz = (oz + b.z) / 2;
     const near = (o, r2) => Math.min((o.x - mx) ** 2 + (o.y - my) ** 2 + (o.z - mz) ** 2, (o.x - b.x) ** 2 + (o.y - b.y) ** 2 + (o.z - b.z) ** 2) < r2;
-    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.carrier ? 900 : e.boss ? 120 : e.ground ? 110 : e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage * (p.overT > 0 ? CFG.overdriveDamage : 1) * (state.mod === "glass" ? 2 : 1) * (e.carrier ? CFG.carrierGunFactor : 1), false, events); break; } }
+    if (!b.hostile) { for (const e of state.enemies) if (e.alive && near(e, e.carrier ? 900 : e.boss ? 120 : e.ground ? 110 : e.ace ? 64 : 49)) { b.alive = false; damageEnemy(state, e, CFG.gunDamage * state.tune.gunDmg * (p.overT > 0 ? CFG.overdriveDamage : 1) * (state.mod === "glass" ? 2 : 1) * (e.carrier ? CFG.carrierGunFactor : 1), false, events); break; } }
     else if (state.phase === "playing" && near(p, 14)) {
       b.alive = false; // bearing of the shooter relative to the nose: 0 ahead, positive to the right
       p.dmgAngle = Math.atan2(-(b.vx * Math.cos(p.yaw) + b.vz * Math.sin(p.yaw)), b.vz * Math.cos(p.yaw) - b.vx * Math.sin(p.yaw));

@@ -2,7 +2,7 @@
 
 Browser air-combat game built with React, Three.js and Vite. Play: <https://thangldw.github.io/bluestrait/>
 
-Ten campaigns of five missions each, chosen with the tabs on the title screen. In every campaign but the fictional strait, each mission is harder than the one before: enemy aircraft get more hull (+12 % per mission), a little more speed and open fire sooner.
+Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on the title screen. In every campaign but the fictional strait, each mission is harder than the one before: enemy aircraft get more hull (+12 % per mission), a little more speed and open fire sooner.
 
 | Campaign | Where | You fly | Against |
 |---|---|---|---|
@@ -27,7 +27,11 @@ Ten campaigns of five missions each, chosen with the tabs on the title screen. I
 - **Shot-down aircraft fall**: a wreck spins and burns all the way down, then splashes into the sea or explodes on the ground; debris flies out of each kill.
 - **Photo mode**: pause and choose 📸 Save photo for a PNG of the 3D view without the HUD.
 - **Offline and installable**: a service worker caches the game, so it runs without a connection and can be added to a phone's home screen.
-- **Languages**: English, Tiếng Việt and 日本語 for the interface (picked from the browser, changeable on the title). Mission briefs, films, ranks, medals and the Daily Sortie twists are still English.
+- **Languages**: English, Tiếng Việt and 日本語 for everything: interface, mission briefs, the story films, ranks, medals and the Daily Sortie twists (picked from the browser, changeable on the title).
+- **Narration**: the films are read aloud by the browser's speech synthesis, in the chosen language when the device has a voice for it (toggle on the title).
+- **Workshop**: every run's XP also pays credits 🔩; spend them on five levels each of Engine (+4% speed), Armour (+8% hull) and Guns (+8% damage), for every aircraft. Daily Sorties ignore upgrades so they stay fair.
+- **Ace Duels**: a tenth tab with one-on-one fights against ten invented, named aces, one per era and theatre, each tougher than the last.
+- **Kill-cam**: after a run, 🎬 Replay last kill plays the last few seconds before your final kill again in slow motion.
 - **Time of day**: missions fly at the hour they happened: dawn over Kure, dusk for Black Saturday and Hiryū, night over Hanoi in December 1972, and moonlit fiction skies with stars and, over the polar ice, an aurora.
 - **Little touches**: a mission title card slides in as you take off, results count up and the stars pop in one by one, damaged aircraft trail flames, and the title screen orbits the aircraft you picked.
 - **Look**: PBR aircraft with national markings and spinning propellers, contact shadows, wingtip vortices, lit cumulus clouds, height fog, a sky-reflecting sea, and an adaptive render resolution that aims for 60 fps.

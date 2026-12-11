@@ -33,6 +33,8 @@ export const CAMPAIGNS = [
     blurb: "Fiction. A rogue drone swarm has woken on the polar ice. Two prototype fighters go north to stop it." },
   { id: "neon", name: "Neon Skyline", year: "2099", theatre: "megacity", time: "night", aircraft: [26, 27], fighter: 28, bomber: 29, boss: 29, speed: 1.12,
     blurb: "Fiction. The swarm has reached the sea city of New Kaigan. Fight between the towers." },
+  { id: "duels", name: "Ace Duels", year: "1 v 1", theatre: "strait", aircraft: [0, 4, 8, 22, 19, 24, 17, 14, 26, 27], fighter: 2, speed: 1,
+    blurb: "One against one with a named enemy ace, in every era. No wingmen, no waves: just the two of you." },
 ];
 
 const MIDWAY = { x: 0, z: 150 };
@@ -232,6 +234,28 @@ export const MISSIONS = [
   { id: "neon-last-light", campaign: "neon", name: "Last Light", aircraft: 26,
     brief: "Everything the swarm has left, and its queen. The city is watching.",
     waves: [{ air: 4, aces: 3 }, { air: 3, aces: 3, boss: 1 }, { air: 2, aces: 4, boss: 1 }] },
+
+  // --- Ace Duels: one named, invented ace per era; the aircraft is fixed (lockAircraft) and the theatre is the mission's own
+  { id: "duel-strait", campaign: "duels", name: "Viper", aircraft: 0, lockAircraft: true, theatre: "strait", time: "day", fighter: 2, speed: 1,
+    duel: { name: "VIPER", hull: 3.5 }, brief: "Viper is waiting for you. Beat him one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-midway", campaign: "duels", name: "Kumo", aircraft: 4, lockAircraft: true, theatre: "pacific", time: "day", fighter: 6, speed: 0.72,
+    duel: { name: "KUMO", hull: 3.85 }, brief: "Kumo is waiting for you. Beat her one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-britain", campaign: "duels", name: "Gelb Eins", aircraft: 8, lockAircraft: true, theatre: "channel", time: "day", fighter: 10, speed: 0.72,
+    duel: { name: "GELB EINS", hull: 4.2 }, brief: "Gelb Eins is waiting for you. Beat him one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-pearl", campaign: "duels", name: "Akatsuki", aircraft: 22, lockAircraft: true, theatre: "oahu", time: "day", fighter: 6, speed: 0.72,
+    duel: { name: "AKATSUKI", hull: 4.55 }, brief: "Akatsuki is waiting for you. Beat her one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-kure", campaign: "duels", name: "Lucky Seven", aircraft: 19, lockAircraft: true, theatre: "seto", time: "dawn", fighter: 20, speed: 0.72,
+    duel: { name: "LUCKY SEVEN", hull: 4.9 }, brief: "Lucky Seven is waiting for you. Beat him one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-boden", campaign: "duels", name: "Schwarz", aircraft: 24, lockAircraft: true, theatre: "lowlands", time: "day", fighter: 25, speed: 0.72,
+    duel: { name: "SCHWARZ", hull: 5.25 }, brief: "Schwarz is waiting for you. Beat her one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-korea", campaign: "duels", name: "Honcho", aircraft: 17, lockAircraft: true, theatre: "yalu", time: "day", fighter: 18, speed: 0.85,
+    duel: { name: "HONCHO", hull: 5.6 }, brief: "Honcho is waiting for you. Beat him one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-hanoi", campaign: "duels", name: "Showtime", aircraft: 14, lockAircraft: true, theatre: "delta", time: "night", fighter: 15, speed: 0.95,
+    duel: { name: "SHOWTIME", hull: 5.95 }, brief: "Showtime is waiting for you. Beat her one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-aurora", campaign: "duels", name: "Queen's Blade", aircraft: 26, lockAircraft: true, theatre: "arctic", time: "night", fighter: 28, speed: 1.12,
+    duel: { name: "QUEEN'S BLADE", hull: 6.3 }, brief: "Queen's Blade is waiting for you. Beat him one against one.", waves: [{ aces: 1 }] },
+  { id: "duel-neon", campaign: "duels", name: "Mirror", aircraft: 27, lockAircraft: true, theatre: "megacity", time: "night", fighter: 26, speed: 1.12,
+    duel: { name: "MIRROR", hull: 6.65 }, brief: "Mirror is waiting for you. Beat her one against one.", waves: [{ aces: 1 }] },
 ];
 
 export const waveUnits = (w) => (w.air || 0) + (w.aces || 0) + (w.ships || 0) + (w.boss || 0) + (w.carriers || 0) + (w.bombers || 0);

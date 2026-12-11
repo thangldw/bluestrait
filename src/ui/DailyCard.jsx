@@ -1,5 +1,5 @@
 import { modifierFor } from "../game/daily.js";
-import { t } from "../i18n.js";
+import { t, tc } from "../i18n.js";
 
 // Today's Daily Sortie on the title: modifier, streak and today's best, with its own take-off button.
 export function DailyCard({ day, view, onFly }) {
@@ -9,8 +9,8 @@ export function DailyCard({ day, view, onFly }) {
       <span className="daily-icon" aria-hidden="true">{mod.icon}</span>
       <div className="daily-body">
         <small>{t("DAILY SORTIE")} · {day}</small>
-        <b>{mod.name}</b>
-        <span>{mod.blurb}</span>
+        <b>{tc("mods", mod.id)?.[0] || mod.name}</b>
+        <span>{tc("mods", mod.id)?.[1] || mod.blurb}</span>
       </div>
       <div className="daily-stats">
         <span className={`daily-streak ${view.streak >= 3 ? "hot" : ""}`} title="Days in a row with a daily run">🔥 {view.streak}</span>
