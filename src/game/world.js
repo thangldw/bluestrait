@@ -630,6 +630,7 @@ export function createWorld(canvas) {
   buildTheatre(currentTheatre());
 
   const camPos = new THREE.Vector3(0, 215, 540), v = new THREE.Vector3(), cs = new THREE.Vector3();
+  let titleShift = 0, shiftNow = 0;
   let reduced = false, shake = 0, hit = 0, shownAircraft = -1;
   // render resolution: up to 2x on sharp screens, stepped down (and back up) to keep the frame rate near 60
   let deviceDpr = 1, resScale = 1, frameAvg = 1 / 60, sizeT = 0;
@@ -663,6 +664,8 @@ export function createWorld(canvas) {
       cssW = Math.max(1, width); cssH = Math.max(1, height); deviceDpr = dpr || 1; applySize();
     },
     setReducedMotion(flag) { reduced = Boolean(flag); },
+    // slide the title showcase sideways (fraction of the width) so a menu panel does not cover the aircraft
+    setTitleShift(f) { titleShift = Number(f) || 0; },
     setQuality(id) { setQuality(id); },
     // repaint the player's aircraft; null colours restore each aircraft's own
     setLivery(livery) {
@@ -783,6 +786,8 @@ export function createWorld(canvas) {
       // camera: behind the aircraft, or the pilot's head rolling with it
       shake *= Math.exp(-dt * 5); hit *= Math.exp(-dt * 4);
       const boostK = clamp((p.speed - state.tune.speed) / (state.tune.boost - state.tune.speed), 0, 1);
+      { const want = title ? titleShift : 0; shiftNow += (want - shiftNow) * Math.min(1, dt * 4); if (Math.abs(shiftNow - want) < 0.001) shiftNow = want;
+        if (shiftNow) camera.setViewOffset(cssW, cssH, -shiftNow * cssW, 0, cssW, cssH); else if (camera.view?.enabled) camera.clearViewOffset(); }
       if (title && !reduced) { const a = state.t * 0.18; camPos.set(p.x + Math.cos(a) * 34, p.y + 7 + Math.sin(a * 0.7) * 4, p.z + Math.sin(a) * 34); }   // slow showcase orbit
       else if (view.chase && state.phase !== "over") camPos.lerp(v.set(p.x - p.fx * 25, p.y - p.fy * 25 + 6.5, p.z - p.fz * 25), Math.min(1, dt * 9));
       else camPos.set(p.x + p.fx * 1.4, p.y + p.fy * 1.4 + 0.8, p.z + p.fz * 1.4);

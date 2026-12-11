@@ -44,7 +44,7 @@ function drawPopups(g, size, popups, proj, dt) {
 
 const FLIGHT_KEYS = ["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", " ", "shift", "e", "f"];
 
-export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality = "high" }) {
+export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality = "high", titleShift = 0 }) {
   const stateRef = useRef(null);
   if (!stateRef.current) stateRef.current = createGameState((Math.random() * 0xffffffff) >>> 0);
   const [hud, setHud] = useState(() => snapshot(stateRef.current));
@@ -149,6 +149,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
           if ((e.boss || state.phase === "won") && !reducedRef.current) slowUntil = now + 1100;
         } else if (e.type === "pickup") popups.push({ x: e.x, y: e.y, z: e.z, t: 0, text: e.kind === "repair" ? "+HULL" : e.kind === "missiles" ? (stateRef.current.tune.bombs ? "+BOMBS" : "+2 MSL") : "OVERDRIVE", color: e.kind === "repair" ? "#6ef0a0" : e.kind === "missiles" ? "#ffd166" : "#38e1ff" });
         audio.play(e.type, { streak: state.streak, hit: e.hit, big: e.boss || e.carrier });
+        if (!reducedRef.current && navigator.vibrate && (e.type === "hurt" || (e.type === "kill" && e.boss))) { try { navigator.vibrate(e.type === "hurt" ? 45 : [30, 40, 60]); } catch { /* not allowed */ } }
         if (e.type === "wave") setToast({ text: t(e.boss ? "FLAGSHIP INBOUND" : e.carriers ? "CARRIERS SIGHTED" : e.bombers ? "BOMBERS INBOUND" : e.ships ? "SHIPS SIGHTED" : e.wave === 1 ? "BANDITS INBOUND" : "WAVE {n}", { n: e.wave }), at: now });
         else if (e.type === "leak") setToast({ text: t("BOMBER THROUGH TO {name}", { name: e.name }), at: now });
         else if (e.type === "bombEnd") popups.push({ x: e.x, y: e.y + 10, z: e.z, t: 0, text: e.hit ? "DIRECT HIT" : "MISS", color: e.hit ? "#ffd166" : "#9fb3c8" });
@@ -156,7 +157,8 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
         else if (e.type === "won") setToast({ text: t("MISSION COMPLETE"), at: now });
       }
       const playing = state.phase === "playing";
-      intensity += ((playing ? Math.min(1, 0.3 + hostileCount(state) * 0.09 + state.streak * 0.1) : 0) - intensity) * Math.min(1, dt * 1.2);
+      // the title keeps a quiet pad going (below the drums threshold) as menu music
+      intensity += ((playing ? Math.min(1, 0.3 + hostileCount(state) * 0.09 + state.streak * 0.1) : state.phase === "title" ? 0.08 : 0) - intensity) * Math.min(1, dt * 1.2);
       audio.setIntensity(intensity);
       audio.setEngine({ on: playing, kind: state.tune.era, speed: (state.player.speed - state.tune.speed * 0.8) / Math.max(1, state.tune.boost - state.tune.speed * 0.8) });
       const view = { chase: chaseRef.current, boost };
@@ -219,6 +221,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
   const qualityRef = useRef(quality);
   useEffect(() => { qualityRef.current = quality; worldRef.current?.setQuality(quality); }, [quality]);
   useEffect(() => { worldRef.current?.setLivery(livery); }, [livery]);
+  useEffect(() => { worldRef.current?.setTitleShift(titleShift); }, [titleShift]);
   useEffect(() => { audioRef.current?.setEnabled(soundEnabled); }, [soundEnabled]);
 
   const start = useCallback((aircraftId, mission = -1, daily = null, upgrades = null) => {
@@ -258,5 +261,7 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
     replayRef.current = { frames: rec.frames.slice(Math.max(0, rec.lastKill - 240), rec.lastKill + 90), i: 0, speed: 0.6 }; setReplaying(true);
   }, []);
   const stopReplay = useCallback(() => { replayRef.current = null; setReplaying(false); }, []);
-  return { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay };
+  // a short blip for menu buttons; also wakes the audio context so the title pad can play
+  const uiSound = useCallback(() => { audioRef.current?.unlock(); audioRef.current?.play("ui"); }, []);
+  return { uiSound, hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay };
 }
