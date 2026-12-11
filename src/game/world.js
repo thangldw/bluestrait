@@ -12,6 +12,21 @@ export { terrainHeight, TERRAIN_PEAK };
 // ---------- aircraft meshes ----------
 const shapeOf = (pts) => new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
 const slab = (pts, th, bevel) => new THREE.ExtrudeGeometry(shapeOf(pts), { depth: th, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, th / 2, 0);
+// A rounded fuselage lofted through elliptical rings whose half-width follows the plan-view outline (nose at -z).
+// `depth` sets how tall the rings are relative to their width; the top is a little fuller than the belly.
+function loftBody(outline, depth = 0.8, rings = 28, sides = 18) {
+  const zs = outline.map((p) => p[1]), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const widthAt = (z) => { let w = 0; for (let i = 0; i < outline.length - 1; i++) { const [xa, za] = outline[i], [xb, zb] = outline[i + 1]; if ((z - za) * (z - zb) <= 0 && za !== zb) w = Math.max(w, xa + ((xb - xa) * (z - za)) / (zb - za)); } return w; };
+  const pos = [], idx = [];
+  for (let r = 0; r <= rings; r++) {
+    const k = r / rings, z = z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(k * Math.PI)), w = Math.max(0.02, widthAt(z));
+    for (let s = 0; s < sides; s++) { const a = (s / sides) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); pos.push(c * w, sn * w * depth * (sn > 0 ? 1.08 : 0.88) + 0.12, z); }
+  }
+  for (let r = 0; r < rings; r++) for (let s = 0; s < sides; s++) { const a = r * sides + s, b = r * sides + ((s + 1) % sides), c2 = a + sides, d = b + sides; idx.push(a, c2, b, b, c2, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// Let a built group cast and receive shadow-map shadows (opaque meshes only).
+const shadowy = (g) => { g.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material.blending !== THREE.AdditiveBlending) o.castShadow = o.receiveShadow = true; }); return g; };
 const HOSTILE_HULL = [[0.17, 0.1, 0.1], [0.15, 0.13, 0.1], [0.2, 0.08, 0.09], [0.13, 0.12, 0.15]];
 // National markings, painted on top and under each wing. Simplified: no swastikas or unit codes.
 const MARKING_OF = { 0: "usa", 1: "redstar", 2: "redstar", 3: "rok", 4: "usa", 5: "usa", 6: "japan", 7: "japan", 8: "raf", 9: "raf", 10: "cross", 11: "cross", 12: "cross", 13: "cross",
@@ -54,15 +69,18 @@ export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = 
   const skin2 = new THREE.MeshStandardMaterial({ color: lin(c[0] * 0.78, c[1] * 0.78, c[2] * 0.8), metalness: 0.35, roughness: 0.5 });
   const canopy = new THREE.MeshStandardMaterial({ color: lin(0.2, 0.14, 0.05), metalness: 0.9, roughness: 0.08 });
   const dark = new THREE.MeshStandardMaterial({ color: lin(0.05, 0.05, 0.06), metalness: 0.3, roughness: 0.7 });
-  const add = (geo, mat) => g.add(new THREE.Mesh(geo, mat));
-  add(slab(fullOutline(aircraft.body), 0.42, 0.14), skin);
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  add(loftBody(aircraft.body, aircraft.era === "ww2" ? 0.95 : 0.75), skin);
   for (const s of [1, -1]) {
     add(slab(s > 0 ? aircraft.wing : mirrorOutline(aircraft.wing), 0.13, 0.04), skin2);
     add(slab(s > 0 ? aircraft.stab : mirrorOutline(aircraft.stab), 0.1, 0.03), skin2);
     add(new THREE.ExtrudeGeometry(shapeOf(aircraft.fin), { depth: 0.09, bevelEnabled: false }).translate(0, 0, -0.045).rotateY(-Math.PI / 2).rotateZ(-aircraft.cant * s).translate(aircraft.finX * s, 0.2, 0), skin);
   }
-  add(new THREE.SphereGeometry(1, 16, 10).scale(...aircraft.hump).translate(0, 0.3, -0.5), skin);
-  add(new THREE.SphereGeometry(1, 12, 8).scale(0.4, 0.36, 1.05).translate(0, 0.72, -2.5), canopy);
+  // canopy: a glossy bubble with a dark frame (bow and spine)
+  const cz = aircraft.era === "ww2" ? -0.6 : -2.5, cy = aircraft.era === "ww2" ? 0.62 : 0.66;
+  add(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.38, 0.42, 1.05).translate(0, cy, cz), canopy);
+  add(new THREE.TorusGeometry(0.39, 0.035, 6, 20, Math.PI).scale(1, 1.08, 1).translate(0, cy, cz - 0.25), dark);
+  add(new THREE.BoxGeometry(0.05, 0.05, 1.9).translate(0, cy + 0.42, cz + 0.05), dark);
   for (const [x, z, r] of aircraft.nozzles) {
     add(new THREE.CylinderGeometry(r, r * 0.85, 0.7, 12).rotateX(Math.PI / 2).translate(x, 0.12, z), dark);
     if (glow) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: hostile ? lin(2.6, 0.7, 0.3) : lin(0.9, 1.5, 2.6), blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(x, 0.1, z + 0.5); f.scale.setScalar(1.1); g.add(f); }
@@ -100,7 +118,7 @@ export function buildShipGroup() {
   add(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 6).rotateX(Math.PI / 2), deck).position.set(0, 2.2, -6.4);
   add(new THREE.PlaneGeometry(5, 21).rotateX(-Math.PI / 2), red).position.y = 0.3;
   g.rotation.order = "YXZ"; g.scale.setScalar(1.6);
-  return g;
+  return shadowy(g);
 }
 
 // An aircraft carrier, bow toward -z: a long hull, a flight deck and a small island. `hostile` adds the red waterline glow.
@@ -118,7 +136,7 @@ export function buildCarrierGroup({ hostile = true } = {}) {
   add(new THREE.CylinderGeometry(0.5, 0.6, 2.2, 8), hull).position.set(hostile ? -5.4 : 5.4, 8.4, -2);
   if (hostile) add(new THREE.PlaneGeometry(11, 55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(1.9, 0.25, 0.3), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })).position.y = 0.3;
   g.rotation.order = "YXZ"; g.scale.setScalar(1.6);
-  return g;
+  return shadowy(g);
 }
 // A small freighter for the Channel convoy.
 function buildMerchantGroup() {
@@ -129,7 +147,7 @@ function buildMerchantGroup() {
   add(new THREE.CylinderGeometry(0.45, 0.5, 2.4, 8), hull).position.set(0, 5, 3.5);
   add(new THREE.CylinderGeometry(0.1, 0.1, 6, 5), up).position.set(0, 5, -4);
   g.rotation.order = "YXZ"; g.scale.setScalar(1.6);
-  return g;
+  return shadowy(g);
 }
 
 function pose(mesh, o, bank) { mesh.position.set(o.x, o.y, o.z); mesh.rotation.set(Math.asin(clamp(o.fy, -1, 1)), -Math.atan2(o.fx, -o.fz), -bank); }
@@ -179,6 +197,7 @@ const THEATRE_STYLE = {
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the final pass does its own tone map and gamma
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(74, 1, 0.6, 16000);
   camera.rotation.order = "YXZ";
@@ -187,7 +206,9 @@ export function createWorld(canvas) {
   const applyStyle = (id) => { for (const [k, v] of Object.entries({ ...BASE_STYLE, ...THEATRE_STYLE[id] })) { const u = U[`u${k[0].toUpperCase()}${k.slice(1)}`]; if (v instanceof THREE.Vector3) u.value.copy(v); else u.value = v; } };
   let smokeMat = null;
   const hemi = new THREE.HemisphereLight(lin(0.6, 0.76, 1), lin(0.1, 0.22, 0.32), 1.0); scene.add(hemi);
-  const sunLight = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); scene.add(sunLight);
+  const sunLight = new THREE.DirectionalLight(lin(1, 0.95, 0.85), 2.2); scene.add(sunLight); scene.add(sunLight.target);
+  // shadow maps (High and Ultra): a box around the camera, following it
+  Object.assign(sunLight.shadow.camera, { left: -180, right: 180, top: 180, bottom: -180, near: 10, far: 1600 }); sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.6;
   const sunDir = new THREE.Vector3(); let shadowK = 1, builtTime = null, refreshEnv = () => {};
   for (const k of ["SUN", "HAZE", "uZenith", "uSunCol", "uAmb"]) U[k] = { value: new THREE.Vector3() };
   U.uNight = { value: 0 }; U.uAurora = { value: 0 };
@@ -196,7 +217,7 @@ export function createWorld(canvas) {
     sunDir.set(...t.sun).normalize(); U.SUN.value.copy(sunDir); U.HAZE.value.set(...t.haze); U.uZenith.value.set(...t.zenith); U.uSunCol.value.set(...t.sunCol); U.uAmb.value.set(...t.amb);
     U.uNight.value = t.night ? 1 : 0; shadowK = t.shadow;
     hemi.color.copy(lin(...t.hemiSky)); hemi.groundColor.copy(lin(...t.hemiGround)); hemi.intensity = t.hemi;
-    sunLight.color.copy(lin(...t.sunCol.map((v) => v / Math.max(...t.sunCol)))); sunLight.intensity = t.light; sunLight.position.copy(sunDir).multiplyScalar(100);
+    sunLight.color.copy(lin(...t.sunCol.map((v) => v / Math.max(...t.sunCol)))); sunLight.intensity = t.light;
     finalExposure = t.exposure; refreshEnv();
   }
   let finalExposure = 1;
@@ -288,7 +309,7 @@ export function createWorld(canvas) {
   const instanced = (items, mat) => {   // items: [x, z, w, d, h, r, g, b, yaw]
     const m = new THREE.InstancedMesh(box, mat, items.length), o = new THREE.Object3D(), col = new THREE.Color();
     items.forEach(([x, z, w, d, h, r, g, b, yaw = 0], i) => { o.position.set(x, Math.max(0, terrainHeight(x, z)) - 0.5, z); o.rotation.set(0, yaw, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setRGB(r, g, b, THREE.LinearSRGBColorSpace)); });
-    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.frustumCulled = false; return m;
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; return m;
   };
   const stone = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 6 });
   const flat = (x, z, w, d, yaw, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: lin(...col) })); m.position.set(x, Math.max(0, terrainHeight(x, z)) + 0.35, z); m.rotation.y = yaw; return m; };
@@ -531,8 +552,19 @@ export function createWorld(canvas) {
   let reduced = false, shake = 0, hit = 0, shownAircraft = -1;
   // render resolution: up to 2x on sharp screens, stepped down (and back up) to keep the frame rate near 60
   let deviceDpr = 1, resScale = 1, frameAvg = 1 / 60, sizeT = 0;
+  // Quality presets: render resolution cap, shadow maps, cloud density.
+  const QUALITY = { low: { dpr: 1, shadow: 0, clouds: 0.5 }, medium: { dpr: 1.5, shadow: 0, clouds: 1 }, high: { dpr: 2, shadow: 1024, clouds: 1 }, ultra: { dpr: 2, shadow: 2048, clouds: 1 } };
+  let quality = QUALITY.high;
+  function setQuality(id) {
+    quality = QUALITY[id] || QUALITY.high;
+    const on = quality.shadow > 0;
+    if (renderer.shadowMap.enabled !== on) { renderer.shadowMap.enabled = on; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+    sunLight.castShadow = on;
+    if (on && sunLight.shadow.mapSize.x !== quality.shadow) { sunLight.shadow.mapSize.set(quality.shadow, quality.shadow); sunLight.shadow.map?.dispose(); sunLight.shadow.map = null; }
+    cloudGeo.instanceCount = Math.floor(NC * quality.clouds) * PUFFS; resScale = 1; applySize();
+  }
   function applySize() {
-    const pr = Math.max(0.6, Math.min(deviceDpr, 2) * resScale);
+    const pr = Math.max(0.6, Math.min(deviceDpr, quality.dpr) * resScale);
     if (smokeMat) smokeMat.uniforms.uScale.value = cssH * pr / (2 * Math.tan((camera.fov * Math.PI) / 360));
     renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); camera.aspect = cssW / cssH; camera.updateProjectionMatrix();
     buildTargets(Math.floor(cssW * pr), Math.floor(cssH * pr));
@@ -552,6 +584,7 @@ export function createWorld(canvas) {
       cssW = Math.max(1, width); cssH = Math.max(1, height); deviceDpr = dpr || 1; applySize();
     },
     setReducedMotion(flag) { reduced = Boolean(flag); },
+    setQuality(id) { setQuality(id); },
     // repaint the player's aircraft; null colours restore each aircraft's own
     setLivery(livery) {
       for (const m of playerMeshes) {
@@ -572,6 +605,7 @@ export function createWorld(canvas) {
     render(state, events, view, dt) {
       const p = state.player, playing = state.phase === "playing";
       U.uTime.value = state.t; adaptResolution(dt); stepWrecks(dt);
+      if (sunLight.castShadow) { sunLight.target.position.copy(camera.position); sunLight.position.copy(camera.position).addScaledVector(sunDir, 700); }
       if (state.theatre && state.theatre !== builtTheatre) buildTheatre(state.theatre);
       if ((state.timeOfDay || "day") !== builtTime) setTime(state.timeOfDay || "day");
       for (const e of events) {

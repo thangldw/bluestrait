@@ -8,7 +8,7 @@ export const LANGS = [{ id: "en", name: "English" }, { id: "vi", name: "Tiếng 
 
 const VI = {
   "Workshop": "Xưởng", "WORKSHOP": "XƯỞNG NÂNG CẤP", "Engine": "Động cơ", "Armour": "Giáp", "+4% speed": "+4% tốc độ", "+8% hull": "+8% độ bền", "+8% gun damage": "+8% sát thương súng", "MAX": "TỐI ĐA",
-  "REPLAY": "PHÁT LẠI", "Skip": "Bỏ qua", "Replay last kill": "Xem lại pha hạ địch cuối", "Narration": "Thuyết minh", "Locked: {hint}": "Chưa mở: {hint}", "Rank: {name}": "Cấp: {name}",
+  "REPLAY": "PHÁT LẠI", "Skip": "Bỏ qua", "Replay last kill": "Xem lại pha hạ địch cuối", "Narration": "Thuyết minh", "Locked: {hint}": "Chưa mở: {hint}", "Rank: {name}": "Cấp: {name}", "Graphics": "Đồ họa", "Low": "Thấp", "Medium": "Vừa", "High": "Cao", "Ultra": "Siêu cao",
   "Take off": "Cất cánh", "Fly again": "Bay lại", "Next mission": "Màn tiếp theo", "Sound": "Âm thanh", "Story films": "Phim lịch sử", "Reduced motion": "Giảm chuyển động", "Language": "Ngôn ngữ",
   "SCORE": "ĐIỂM", "KILLS": "HẠ", "WAVE": "ĐỢT", "BEST": "KỶ LỤC", "ENDLESS": "VÔ TẬN", "Survival": "Sinh tồn", "LOCKED": "KHÓA", "MISSION {n}": "MÀN {n}",
   "Watch the story ›": "Xem phim ›", "MISSION COMPLETE": "HOÀN THÀNH", "MISSION FAILED": "THẤT BẠI", "SHOT DOWN": "BỊ BẮN RƠI", "NEW BEST": "KỶ LỤC MỚI", "TODAY'S BEST": "KỶ LỤC HÔM NAY",
@@ -35,7 +35,7 @@ const VI = {
 
 const JA = {
   "Workshop": "工房", "WORKSHOP": "工房", "Engine": "エンジン", "Armour": "装甲", "+4% speed": "速度 +4%", "+8% hull": "耐久 +8%", "+8% gun damage": "機銃威力 +8%", "MAX": "最大",
-  "REPLAY": "リプレイ", "Skip": "スキップ", "Replay last kill": "最後の撃墜をリプレイ", "Narration": "ナレーション", "Locked: {hint}": "未獲得: {hint}", "Rank: {name}": "階級: {name}",
+  "REPLAY": "リプレイ", "Skip": "スキップ", "Replay last kill": "最後の撃墜をリプレイ", "Narration": "ナレーション", "Locked: {hint}": "未獲得: {hint}", "Rank: {name}": "階級: {name}", "Graphics": "画質", "Low": "低", "Medium": "中", "High": "高", "Ultra": "最高",
   "Take off": "離陸", "Fly again": "もう一度", "Next mission": "次のミッション", "Sound": "サウンド", "Story films": "ストーリー映像", "Reduced motion": "動きを減らす", "Language": "言語",
   "SCORE": "スコア", "KILLS": "撃墜", "WAVE": "ウェーブ", "BEST": "ベスト", "ENDLESS": "エンドレス", "Survival": "サバイバル", "LOCKED": "ロック中", "MISSION {n}": "ミッション {n}",
   "Watch the story ›": "ストーリーを見る ›", "MISSION COMPLETE": "ミッション完了", "MISSION FAILED": "ミッション失敗", "SHOT DOWN": "撃墜された", "NEW BEST": "自己ベスト", "TODAY'S BEST": "今日のベスト",

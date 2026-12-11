@@ -45,6 +45,9 @@ export function App() {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(() => readStore("strait-reduced-motion", "false") === "true");
+  // graphics quality: phones start on Medium, computers on High
+  const [quality, setQuality] = useState(() => { const q = readStore("strait-quality", ""); return ["low", "medium", "high", "ultra"].includes(q) ? q : typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "medium" : "high"; });
+  useEffect(() => { writeStore("strait-quality", quality); }, [quality]);
   const [soundEnabled, setSoundEnabled] = useState(() => readStore("strait-sound", "true") !== "false");
   const [best, setBest] = useState(() => Number(readStore("strait-best", 0)) || 0);
   const [aircraftId, setAircraftId] = useState(storedAircraft);
@@ -91,7 +94,7 @@ export function App() {
   const [logbook, setLogbook] = useState(() => { try { return cleanLogbook(JSON.parse(readStore("strait-logbook", "[]"))); } catch { return []; } });
   const [logbookOpen, setLogbookOpen] = useState(false);
   const contractsToday = contracts.day === today ? contracts : cleanContracts(null, today);
-  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery });
+  const { hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality });
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };   // no upgrades: the Daily Sortie is the same for everyone
   const begin = () => {
     setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission, null, workshop); };
@@ -219,6 +222,8 @@ export function App() {
         soundEnabled={soundEnabled}
         onSoundChange={setSoundEnabled}
         onReducedMotionChange={setReducedMotion}
+        quality={quality}
+        onQualityChange={setQuality}
         daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
         reducedMotion={reducedMotion}
         lang={lang}

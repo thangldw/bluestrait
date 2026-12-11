@@ -90,19 +90,20 @@ function Missions({ campaign, mission, onChange, isUnlocked, stars }) {
 
 const REASONS = { target: (name) => t("Too many bombers reached {name}", { name }) };
 
-function Settings({ narration, onNarrationChange, lang, onLangChange, langs, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
+function Settings({ quality, onQualityChange, narration, onNarrationChange, lang, onLangChange, langs, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange }) {
   return (
     <div className="settings">
       <label><input type="checkbox" checked={soundEnabled} onChange={(e) => onSoundChange(e.target.checked)} /> {t("Sound")}</label>
       {onStoryChange && <label><input type="checkbox" checked={storyEnabled} onChange={(e) => onStoryChange(e.target.checked)} /> {t("Story films")}</label>}
       {onNarrationChange && <label><input type="checkbox" checked={narration} onChange={(e) => onNarrationChange(e.target.checked)} /> {t("Narration")}</label>}
+      {onQualityChange && <label className="lang-pick">{t("Graphics")} <select value={quality} onChange={(e) => onQualityChange(e.target.value)}>{["low", "medium", "high", "ultra"].map((q) => <option key={q} value={q}>{t(q[0].toUpperCase() + q.slice(1))}</option>)}</select></label>}
       {langs && <label className="lang-pick">{t("Language")} <select value={lang} onChange={(e) => onLangChange(e.target.value)}>{langs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       <label><input type="checkbox" checked={reducedMotion} onChange={(e) => onReducedMotionChange(e.target.checked)} /> {t("Reduced motion")}</label>
     </div>
   );
 }
 
-export function GameOverlays({ narration, onNarrationChange, onReplay, workshop, onBuyPart, lang, onLangChange, langs, contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
+export function GameOverlays({ quality, onQualityChange, narration, onNarrationChange, onReplay, workshop, onBuyPart, lang, onLangChange, langs, contracts, logCount, onOpenLogbook, hud, best, newBest, campaign, onCampaignChange, mission, onMissionChange, isUnlocked, roster, aircraftLocked, hasFilm, stars, profile, lastRun, livery, onLiveryChange, touchUi, aircraftId, onAircraftChange, soundEnabled, onSoundChange, reducedMotion, onReducedMotionChange, storyEnabled, onStoryChange, onWatchStory, daily, onFlyDaily, onStart }) {
   if (hud.phase === "playing") return null;
   const over = hud.phase === "over", won = hud.phase === "won", ended = over || won;
   const camp = CAMPAIGNS.find((c) => c.id === campaign) || CAMPAIGNS[0];
@@ -164,7 +165,7 @@ export function GameOverlays({ narration, onNarrationChange, onReplay, workshop,
         </div>
         )}
         <div className="foot">
-          <Settings narration={narration} onNarrationChange={onNarrationChange} lang={lang} onLangChange={onLangChange} langs={langs} soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
+          <Settings quality={quality} onQualityChange={onQualityChange} narration={narration} onNarrationChange={onNarrationChange} lang={lang} onLangChange={onLangChange} langs={langs} soundEnabled={soundEnabled} onSoundChange={onSoundChange} reducedMotion={reducedMotion} onReducedMotionChange={onReducedMotionChange} storyEnabled={storyEnabled} onStoryChange={onStoryChange} />
           {ended && onReplay && <button type="button" className="ghost replay-btn" onClick={onReplay}>🎬 {t("Replay last kill")}</button>}
           <button type="button" className="go" onClick={onStart}>{won && mission !== hud.mission ? t("Next mission") : over || won ? t("Fly again") : t("Take off")}</button>
         </div>
