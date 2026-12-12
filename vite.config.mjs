@@ -35,6 +35,16 @@ export default defineConfig({
   base: "./",
   build: {
     outDir: "dist/client",
+    rollupOptions: {
+      output: {
+        // Libraries change less often than the game, so keep them in their own long-cached files.
+        manualChunks(id) {
+          if (id.includes("/node_modules/three/")) return "three";
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
+          return undefined;
+        },
+      },
+    },
   },
   optimizeDeps: {
     include: ["react", "react-dom/client"],

@@ -6,6 +6,7 @@ import { filmFor } from "./game/story.js";
 import { GameHud } from "./ui/GameHud.jsx";
 import { GameOverlays } from "./ui/GameOverlays.jsx";
 import { PauseMenu } from "./ui/PauseMenu.jsx";
+import { UpdateToast } from "./ui/UpdateToast.jsx";
 import { StoryFilm } from "./ui/StoryFilm.jsx";
 import { dailyView, modifierFor, recordDaily, seedFor, tokyoDay } from "./game/daily.js";
 import { LIVERIES, liveryById, liveryUnlocked } from "./game/liveries.js";
@@ -207,6 +208,7 @@ export function App() {
       {showFps && <div className="fps-badge" ref={fpsRef} aria-hidden="true">– FPS</div>}
       {film && <StoryFilm mission={film.mission} onDone={endFilm} narrate={narration} />}
       <Logbook ids={logbook} open={logbookOpen} onClose={() => setLogbookOpen(false)} />
+      <UpdateToast hidden={hud.phase === "playing"} />
       {hud.phase === "playing" && <MissionIntro intro={intro} />}
       {replaying && <div className="replay-badge" role="status"><span>● {t("REPLAY")}</span><button type="button" onClick={stopReplay}>{t("Skip")} ›</button></div>}
       <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission, null, workshop))} onQuit={quit} onPhoto={savePhoto} />
