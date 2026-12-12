@@ -55,7 +55,7 @@ All progress and settings are saved in `localStorage` only. There is no account,
 |---|---|---|---|
 | Steer | Cursor, or `WASD` / arrows | Drag with the left thumb | Left stick |
 | Guns | Fire on their own when a target is under the cross; or click / `Space` | Same, or hold GUNS | A / RT |
-| Missile (jets, once locked) / bomb (Dauntless) | Right-click / `E` | MSL / BOMB | B / RB |
+| Missile (jets, once locked) / bomb (Dauntless) | Right-click / `E` / `F` | MSL / BOMB | B / RB |
 | Afterburner | `Shift` | Hold BURNER | LB / LT |
 | Chase / cockpit view | `V` | View button | Y |
 | Pause | `Esc` / `P` | Leaving the app | Start (on the title screen, Start takes off) |
@@ -69,11 +69,13 @@ Requires Node.js 22.12+ or 24 and the committed lockfile.
 
 ```bash
 npm ci
-npm run dev    # Vite dev server
-npm test       # builds first, then node --test tests/*.test.mjs
-npm run smoke  # local UI smoke test (Playwright + Chrome) against `vite preview --port 4173 --outDir dist/client`; set PLAYWRIGHT_MODULE / CHROME if not on the default path
-npm run build  # vite build + Sites hosting bundle in dist/
+npm run dev      # Vite dev server
+npm test         # builds first, then node --test tests/*.test.mjs
+npm run build    # vite build to dist/client + Sites hosting bundle in dist/
+npm run preview  # serves dist/client
 ```
+
+`npm run smoke` is a local UI smoke test (Playwright and Chrome, not part of `npm test`). It needs a build and a preview server on port 4173 (`npm run preview -- --port 4173` in another terminal); set `PLAYWRIGHT_MODULE` / `CHROME` if they are not on the default path and `SMOKE_URL` to test another address.
 
 The simulation (`src/game/`) is pure and deterministic and runs without a browser; the renderer (`world.js`) never writes game state. The build injects a strict Content Security Policy, so fonts are self-hosted through `@fontsource`. Layers, storage keys and how to add aircraft or missions are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
