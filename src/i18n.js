@@ -31,6 +31,12 @@ const VI = {
   "BOMBER THROUGH TO {name}": "MÁY BAY NÉM BOM LỌT TỚI {name}", "PHOTO SAVED": "ĐÃ LƯU ẢNH", "Protect {name}": "Bảo vệ {name}", "Clear every wave": "Quét sạch mọi đợt", "Survive as long as you can": "Trụ càng lâu càng tốt",
   "Tap or press Space to continue": "Chạm hoặc nhấn Space để tiếp tục", "Fly the mission": "Bay màn này", "Skip film": "Bỏ qua phim",
   "Choose your aircraft": "Chọn máy bay", "Choose a mission": "Chọn màn", "Campaign": "Chiến dịch",
+  "Your browser can't run WebGL yet": "Trình duyệt của bạn chưa hỗ trợ WebGL", "Something went wrong": "Đã có lỗi xảy ra", "Reload": "Tải lại",
+  "Blue Strait draws its islands and aircraft with WebGL. Try one of these, then reload:": "Blue Strait vẽ đảo và máy bay bằng WebGL. Hãy thử một trong các cách sau rồi tải lại trang:",
+  "Turn on hardware acceleration in your browser settings.": "Bật tăng tốc phần cứng trong cài đặt trình duyệt.",
+  "Update your browser, or open the game in a current Chrome, Edge, Firefox or Safari.": "Cập nhật trình duyệt, hoặc mở game bằng Chrome, Edge, Firefox hay Safari bản mới.",
+  "Close other tabs with 3D content; the graphics card may be out of contexts.": "Đóng các tab khác có nội dung 3D; card đồ họa có thể đã hết chỗ.",
+  "The game hit an error it could not recover from. Your progress is saved on this device.": "Game gặp lỗi không tự khắc phục được. Tiến trình của bạn vẫn được lưu trên máy này.",
 };
 
 const JA = {
@@ -58,6 +64,12 @@ const JA = {
   "BOMBER THROUGH TO {name}": "爆撃機が{name}に到達", "PHOTO SAVED": "写真を保存", "Protect {name}": "{name}を守れ", "Clear every wave": "全ウェーブを突破", "Survive as long as you can": "できるだけ生き残れ",
   "Tap or press Space to continue": "タップまたはスペースで続ける", "Fly the mission": "ミッションへ", "Skip film": "映像をスキップ",
   "Choose your aircraft": "機体を選択", "Choose a mission": "ミッションを選択", "Campaign": "キャンペーン",
+  "Your browser can't run WebGL yet": "このブラウザはまだ WebGL に対応していません", "Something went wrong": "問題が発生しました", "Reload": "再読み込み",
+  "Blue Strait draws its islands and aircraft with WebGL. Try one of these, then reload:": "Blue Strait は島や機体を WebGL で描画します。次のいずれかを試してから再読み込みしてください。",
+  "Turn on hardware acceleration in your browser settings.": "ブラウザ設定でハードウェアアクセラレーションをオンにする。",
+  "Update your browser, or open the game in a current Chrome, Edge, Firefox or Safari.": "ブラウザを更新するか、最新の Chrome、Edge、Firefox、Safari で開く。",
+  "Close other tabs with 3D content; the graphics card may be out of contexts.": "3D を使う他のタブを閉じる（GPU のコンテキストが足りない可能性があります）。",
+  "The game hit an error it could not recover from. Your progress is saved on this device.": "回復できないエラーが発生しました。進行状況はこの端末に保存されています。",
 };
 const DICTS = { vi: VI, ja: JA };
 

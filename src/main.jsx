@@ -1,11 +1,13 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.jsx";
+import { ErrorBoundary, Fallback } from "./ui/Fallback.jsx";
+import { webglSupported } from "./webgl.js";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    {webglSupported() ? <ErrorBoundary><App /></ErrorBoundary> : <Fallback reason="webgl" />}
   </React.StrictMode>,
 );
 

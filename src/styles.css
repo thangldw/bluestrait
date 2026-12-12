@@ -516,3 +516,9 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
   .overlay:has(.sheet.tab-hangar) { place-items: center start; background: linear-gradient(90deg, rgba(8, 17, 29, 0.86), rgba(8, 17, 29, 0.2) 60%, transparent); }
   .sheet.tab-hangar { width: min(560px, 44vw); margin-left: 3vw; }
 }
+
+/* WebGL missing or a crash: a readable page instead of a blank one. */
+.fallback { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; overflow: auto; user-select: text; -webkit-user-select: text; }
+.fallback h2 { font-size: clamp(30px, 6vw, 48px); }
+.fallback ul { margin: 0; padding-left: 1.2em; color: var(--ink); line-height: 1.6; display: grid; gap: 6px; }
+.fallback .go { align-self: flex-start; }
