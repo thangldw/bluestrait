@@ -21,7 +21,10 @@ test("three.js context errors are told apart from other crashes", () => {
 
 test("the app falls back to a readable page instead of a blank one, in every language", async () => {
   const main = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
-  assert.match(main, /webglSupported\(\) \? <ErrorBoundary><App \/><\/ErrorBoundary> : <Fallback reason="webgl" \/>/);
+  assert.match(main, /webglSupported\(\) \? <ErrorBoundary><Suspense fallback=\{null\}><App \/><\/Suspense><\/ErrorBoundary> : <Fallback reason="webgl" \/>/);
+  // The game and three.js load only on the WebGL path; a failed chunk load lands in the ErrorBoundary.
+  assert.match(main, /const App = lazy\(\(\) => import\("\.\/App\.jsx"\)/);
+  assert.doesNotMatch(main, /^import \{ App \}/m);
   const before = getLang();
   setLang("vi"); assert.equal(t("Your browser can't run WebGL yet"), "Trình duyệt của bạn chưa hỗ trợ WebGL");
   setLang("ja"); assert.notEqual(t("Something went wrong"), "Something went wrong");
