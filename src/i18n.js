@@ -37,6 +37,7 @@ const VI = {
   "Update your browser, or open the game in a current Chrome, Edge, Firefox or Safari.": "Cập nhật trình duyệt, hoặc mở game bằng Chrome, Edge, Firefox hay Safari bản mới.",
   "Close other tabs with 3D content; the graphics card may be out of contexts.": "Đóng các tab khác có nội dung 3D; card đồ họa có thể đã hết chỗ.",
   "The game hit an error it could not recover from. Your progress is saved on this device.": "Game gặp lỗi không tự khắc phục được. Tiến trình của bạn vẫn được lưu trên máy này.",
+  "Export save": "Xuất file lưu", "Import save": "Nhập file lưu", "Save file downloaded": "Đã tải file lưu", "This browser can't export the save": "Trình duyệt này không xuất được file lưu", "Replace this browser's progress with the file? This can't be undone.": "Thay tiến trình trên trình duyệt này bằng file? Không hoàn tác được.", "That file isn't a Blue Strait save": "File này không phải file lưu Blue Strait", "A new version of Blue Strait is ready": "Đã có phiên bản Blue Strait mới", "Later": "Để sau",
 };
 
 const JA = {
@@ -70,6 +71,7 @@ const JA = {
   "Update your browser, or open the game in a current Chrome, Edge, Firefox or Safari.": "ブラウザを更新するか、最新の Chrome、Edge、Firefox、Safari で開く。",
   "Close other tabs with 3D content; the graphics card may be out of contexts.": "3D を使う他のタブを閉じる（GPU のコンテキストが足りない可能性があります）。",
   "The game hit an error it could not recover from. Your progress is saved on this device.": "回復できないエラーが発生しました。進行状況はこの端末に保存されています。",
+  "Export save": "セーブを書き出す", "Import save": "セーブを読み込む", "Save file downloaded": "セーブファイルを保存しました", "This browser can't export the save": "このブラウザではセーブを書き出せません", "Replace this browser's progress with the file? This can't be undone.": "このブラウザの進行状況をファイルの内容で置き換えますか？元に戻せません。", "That file isn't a Blue Strait save": "Blue Strait のセーブファイルではありません", "A new version of Blue Strait is ready": "Blue Strait の新しいバージョンがあります", "Later": "あとで",
 };
 const DICTS = { vi: VI, ja: JA };
 

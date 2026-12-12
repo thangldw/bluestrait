@@ -522,3 +522,10 @@ p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--dim); max-width: 
 .fallback h2 { font-size: clamp(30px, 6vw, 48px); }
 .fallback ul { margin: 0; padding-left: 1.2em; color: var(--ink); line-height: 1.6; display: grid; gap: 6px; }
 .fallback .go { align-self: flex-start; }
+
+/* Save export/import sits with the settings; the update offer floats above the title screens. */
+.save-transfer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.save-transfer button { font-size: 12px; padding: 4px 10px; }
+.save-transfer small { color: var(--dim); }
+.update-toast { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgba(8, 18, 32, 0.92); color: #fff; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.update-toast button { font-size: 12px; padding: 5px 12px; }
