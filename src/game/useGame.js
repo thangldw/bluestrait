@@ -154,7 +154,11 @@ export function useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, on
         else if (e.type === "leak") setToast({ text: t("BOMBER THROUGH TO {name}", { name: e.name }), at: now });
         else if (e.type === "bombEnd") popups.push({ x: e.x, y: e.y + 10, z: e.z, t: 0, text: e.hit ? "DIRECT HIT" : "MISS", color: e.hit ? "#ffd166" : "#9fb3c8" });
         else if (e.type === "clear") setToast({ text: t("SKY CLEAR"), at: now });
-        else if (e.type === "won") setToast({ text: t("MISSION COMPLETE"), at: now });
+        else if (e.type === "won") {
+          setToast({ text: t("MISSION COMPLETE"), at: now });
+          // The portfolio's shared support dialog may ask after a win; it limits itself to once a day.
+          window.thangSupport?.prompt("mission_won", { delay: 2500 });
+        }
       }
       const playing = state.phase === "playing";
       // the title keeps a quiet pad going (below the drums threshold) as menu music
