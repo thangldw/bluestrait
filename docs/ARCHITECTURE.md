@@ -18,7 +18,8 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 
 ## Constraints
 
-- The build injects a strict CSP (`vite.config.mjs`): no CDN scripts, no Google Fonts, no inline `<style>` or `style=""` in markup. Fonts are self-hosted via `@fontsource`.
+- The build injects a strict CSP (`vite.config.mjs`): no CDN scripts, no Google Fonts, no inline `<style>` or `style=""` in markup. Fonts are self-hosted via `@fontsource`, latin, latin-ext and Vietnamese subsets only (Japanese text uses the system font).
+- `main.jsx` loads `App.jsx` (and with it three.js) lazily, only when WebGL works, so the help page for browsers without WebGL stays small. The build puts three.js and React in their own chunks (`three-*.js`, `react-*.js`) so a game-only change doesn't invalidate them.
 - Vite uses `base: "./"`, so the build does not depend on the repository name.
 - `scripts/prepare-sites-build.mjs` and `worker/index.js` produce the second hosting target (`.openai/hosting.json`).
 

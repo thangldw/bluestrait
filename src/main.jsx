@@ -1,11 +1,15 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App.jsx";
+import { ErrorBoundary, Fallback } from "./ui/Fallback.jsx";
+import { webglSupported } from "./webgl.js";
 import "./styles.css";
+
+// The game (and three.js) loads only when WebGL works, so the help page stays small.
+const App = lazy(() => import("./App.jsx").then((m) => ({ default: m.App })));
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    {webglSupported() ? <ErrorBoundary><Suspense fallback={null}><App /></Suspense></ErrorBoundary> : <Fallback reason="webgl" />}
   </React.StrictMode>,
 );
 

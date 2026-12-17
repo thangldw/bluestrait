@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AIRCRAFT, silhouettePath } from "../game/aircraft.js";
 import { t, tc } from "../i18n.js";
+import { SaveTransfer } from "./SaveTransfer.jsx";
 import { CAMPAIGNS, MISSIONS, campaignOf, missionsOf } from "../game/missions.js";
 import { PilotPanel } from "./PilotPanel.jsx";
 import { LIVERIES, liveryUnlocked } from "../game/liveries.js";
@@ -101,6 +102,7 @@ function Settings({ showFps, onShowFpsChange, quality, onQualityChange, narratio
       {langs && <label className="lang-pick">{t("Language")} <select value={lang} onChange={(e) => onLangChange(e.target.value)}>{langs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       {onShowFpsChange && <label><input type="checkbox" checked={showFps} onChange={(e) => onShowFpsChange(e.target.checked)} /> {t("FPS counter")}</label>}
       <label><input type="checkbox" checked={reducedMotion} onChange={(e) => onReducedMotionChange(e.target.checked)} /> {t("Reduced motion")}</label>
+      <SaveTransfer />
     </div>
   );
 }
