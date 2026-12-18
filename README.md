@@ -1,12 +1,12 @@
 # Blue Strait
 
-A browser air-combat game built with React, Three.js and Vite: ten campaigns from 1940 to 2099, Ace Duels, daily challenges and short story films about the real battles behind each historical mission. Runs offline as a PWA, in English, Vietnamese and Japanese.
+A browser air-combat game built with React, Three.js and Vite: ten campaigns from 1940 to 2099, Ace Duels, a Daily Sortie and short story films about the real battles behind each historical mission. Plays offline as a PWA, in English, Vietnamese and Japanese.
 
 **Play:** https://thangldw.github.io/bluestrait/
 
 ## Campaigns
 
-Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on the title screen. In every campaign except the fictional strait, each mission is harder than the one before: enemy aircraft get more hull (+12% per mission), a little more speed, and open fire sooner.
+Ten campaigns of five missions each, plus ten Ace Duels. Missions get harder within a campaign (more enemy hull and speed, earlier fire).
 
 | Campaign | Where | You fly | Against |
 |---|---|---|---|
@@ -19,63 +19,44 @@ Ten campaigns of five missions each, plus ten Ace Duels, chosen with the tabs on
 | **Hanoi Sky** (Dec 1972) | The Red River delta: paddy fields, the river past Hanoi, the Yên Viên rail yard, karst hills, the gulf | MiG-21 | B-52s with F-4 Phantom escort |
 | **Aurora Front** (fiction, 2081) | A polar ice sheet split by open-water leads, a relay station | Valkyrie X-9, Kitsune | Wasp drone swarms, Hive carriers |
 | **Neon Skyline** (fiction, 2099) | New Kaigan, a sea city of neon-lit towers | Valkyrie X-9, Kitsune | Wasp drones, Hive carriers |
-| **Battle of Britain** (summer 1940) | The Channel: Kent fields and hedgerows, chalk cliffs, Chain Home masts, a fighter airfield, the Thames and London, France on the horizon | Spitfire, Hurricane | Bf 109s, Ju 87 Stukas, Do 17s, He 111s |
+| **Battle of Britain** (summer 1940) | The Channel, Kent, Chain Home radar and London | Spitfire, Hurricane | Bf 109s, Ju 87 Stukas, Do 17s, He 111s |
 
-Aurora Front and Neon Skyline open with "This story is fiction." Where records disagree (Korean War kill claims, B-52 losses over Hanoi), the films give both sides' figures.
+Aurora Front and Neon Skyline are fiction. Where records disagree (Korean War kill claims, B-52 losses over Hanoi), the films give both sides' figures.
 
 ## Features
 
-**Missions and flying**
-- Historical missions play out what happened: shadowing a carrier force at Midway, stopping dive bombers before they reach the atoll, staying low with the torpedo squadrons, dive-bombing carriers in the Dauntless, defending convoys, radar, airfields and London in the Battle of Britain. Let too many bombers through and the mission is lost.
-- Aircraft fly by era: 1940s pistons at about 70% of modern jet speed with guns only, Korean War jets at 85% with guns only, 1972 jets at 95% with two heat-seekers, 2080s fighters at 112% with four missiles. Bombers hold course with rear gunners while escorts dogfight.
-- Missions fly at the hour they happened (dawn, dusk, night), with era cockpits: an amber reflector sight for WW2, a green HUD for jets, a cyan hologram for the future.
-- Survival mode, a Daily Sortie with a daily twist that is the same for every player, and Ace Duels against ten named aces.
-- Crystal pickups (repair, missiles or overdrive), Pip the wingman on the radio, kill-cam replay of your last kill, and photo mode.
+- **Missions by era:** historical objectives (escort, intercept, dive-bomb, defend convoys and radar), with speed and weapons per era: guns only for WW2 and Korea, heat-seekers from 1972, four missiles in the 2080s. Missions fly at their historical hour with an era-appropriate sight or HUD.
+- **Modes:** campaigns, Survival, a Daily Sortie with the same twist for every player, and Ace Duels against named aces.
+- **Progression:** 1–3 stars per mission, XP toward seven ranks and ten medals, daily contracts, a logbook of all aircraft, Workshop upgrades and rank-unlocked liveries.
+- **Story films:** an interactive briefing before each historical mission, with captions and speech-synthesis narration (`Space` advance, `←` back, `Esc` skip).
+- **Presentation:** PBR aircraft, per-theatre terrain, Low to Ultra quality with adaptive resolution, synthesized audio (no audio files), mouse/keyboard, touch and gamepad, reduced-motion setting.
 
-**Progression**
-- Campaign unlocks and 1–3 stars per mission; XP toward seven pilot ranks and ten medals.
-- Three daily contracts (+150 XP each, +300 XP for all three), a Daily Sortie streak, and a pilot's logbook of all 31 aircraft.
-- Workshop: credits from XP buy Engine, Armour and Guns upgrades per aircraft (ignored in Daily Sorties).
-- Liveries that unlock with rank.
-
-**Story films**
-- A short interactive film before each historical mission, with timestamps, a chart of the theatre, captions and narration through the browser's speech synthesis. `Space`/tap to advance, `←` to go back, `Esc` to skip; films can be turned off and replayed from the mission brief.
-
-**Presentation and platform**
-- PBR aircraft with national markings, per-theatre terrain and sea, clouds you can fly through, wrecks that fall and burn, and Low/Medium/High/Ultra quality (shadow maps on High and Ultra) with adaptive resolution aiming for 60 fps.
-- Synthesised engine sounds, guns, bombs and alarms (no audio files), title music and optional vibration.
-- Mouse/keyboard, touch and gamepad; Reduced motion setting; an optional FPS counter.
-- Installable and playable offline (service worker). English, Tiếng Việt and 日本語 throughout, picked from the browser and changeable on the title.
-
-All progress and settings are saved in `localStorage` only. There is no account, backend or leaderboard.
+Progress and settings live only in `localStorage`. There is no account, backend or leaderboard.
 
 ## Controls
 
-| Action | Mouse / keyboard | Touch | Gamepad |
+| Action | Keyboard / mouse | Touch | Gamepad |
 |---|---|---|---|
-| Steer | Cursor, or `WASD` / arrows | Drag with the left thumb | Left stick |
-| Guns | Fire on their own when a target is under the cross; or click / `Space` | Same, or hold GUNS | A / RT |
-| Missile (jets, once locked) / bomb (Dauntless) | Right-click / `E` | MSL / BOMB | B / RB |
-| Afterburner | `Shift` | Hold BURNER | LB / LT |
-| Chase / cockpit view | `V` | View button | Y |
-| Pause | `Esc` / `P` | Leaving the app | Start (on the title screen, Start takes off) |
-| Sound | `M` | Title settings | – |
-
-Reduced motion is on the title screen.
+| Steer | Cursor, `WASD` or arrows | Left thumb drag | Left stick |
+| Guns | Auto on target, or click / `Space` | GUNS | A / RT |
+| Missile or bomb | Right-click / `E` | MSL / BOMB | B / RB |
+| Afterburner | `Shift` | BURNER | LB / LT |
+| Change view | `V` | View button | Y |
+| Pause / sound | `Esc` or `P` / `M` | – | Start |
 
 ## Development
 
-Requires Node.js 22.12+ or 24 and the committed lockfile.
+Node.js 22.12+ with the committed lockfile.
 
 ```bash
 npm ci
-npm run dev    # Vite dev server
-npm test       # builds first, then node --test tests/*.test.mjs
-npm run smoke  # local UI smoke test (Playwright + Chrome) against `vite preview --port 4173 --outDir dist/client`; set PLAYWRIGHT_MODULE / CHROME if not on the default path
-npm run build  # vite build + Sites hosting bundle in dist/
+npm run dev     # Vite dev server
+npm test        # builds, then node --test tests/*.test.mjs
+npm run smoke   # Playwright + Chrome UI smoke test against a local preview
+npm run build   # dist/client for Pages plus the Sites bundle in dist/
 ```
 
-The simulation (`src/game/`) is pure and deterministic and runs without a browser; the renderer (`world.js`) never writes game state. The build injects a strict Content Security Policy, so fonts are self-hosted through `@fontsource`. Layers, storage keys and how to add aircraft or missions are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The simulation in `src/game/` is pure and deterministic; the Three.js renderer (`world.js`) only draws. The build injects a strict Content Security Policy, so fonts are self-hosted via `@fontsource`. Layers, storage keys and how to add aircraft or missions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Release
 
@@ -83,9 +64,7 @@ The simulation (`src/game/`) is pure and deterministic and runs without a browse
 npm run deploy
 ```
 
-This runs the test and build gate, then publishes `dist/client` to the `gh-pages` branch, which GitHub Pages serves. Keep `gh-pages`; it is the deployment branch. After publishing, check that the live page loads the new `assets/index-*.js`. A dependency-only change can build to an identical artifact, in which case no new `gh-pages` commit is made.
-
-The build also produces a second hosting target (`worker/index.js` and `.openai/hosting.json` copied into `dist/` by `scripts/prepare-sites-build.mjs`).
+Runs tests and the build, then publishes `dist/client` to the `gh-pages` branch that GitHub Pages serves. `gh-pages` is the deployment branch; keep it. The build also emits a second static-hosting bundle (`worker/index.js`, `.openai/hosting.json`) via `scripts/prepare-sites-build.mjs`.
 
 ## Story sources
 
