@@ -67,4 +67,4 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 
 ## Planned
 
-More campaigns (for example the Coral Sea or Malta), downloaded aircraft models, a level-of-detail terrain near the camera. Original design: `docs/superpowers/specs/2026-11-29-air-combat-replacement-design.md`.
+More campaigns (for example the Coral Sea or Malta), downloaded aircraft models, a level-of-detail terrain near the camera.
