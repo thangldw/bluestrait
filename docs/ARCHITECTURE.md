@@ -21,11 +21,10 @@ Blue Strait is split so the rules run without a browser and the renderer never w
 - The build injects a strict CSP (`vite.config.mjs`): no CDN scripts, no Google Fonts, no inline `<style>` or `style=""` in markup. Fonts are self-hosted via `@fontsource`, latin, latin-ext and Vietnamese subsets only (Japanese text uses the system font).
 - `main.jsx` loads `App.jsx` (and with it three.js) lazily, only when WebGL works, so the help page for browsers without WebGL stays small. The build puts three.js and React in their own chunks (`three-*.js`, `react-*.js`) so a game-only change doesn't invalidate them.
 - Vite uses `base: "./"`, so the build does not depend on the repository name.
-- `scripts/prepare-sites-build.mjs` and `worker/index.js` produce the second hosting target (`.openai/hosting.json`).
 
 ## Tests
 
-`npm test` builds, then runs `node --test tests/*.test.mjs`: simulation rules (`game-model`, `campaigns`), story films (`story`), progression (`progress`, `contracts`, `daily`, `wingman-livery`), translations (`i18n`), renderer smoke (`world`), CSP and source contracts, markup, robustness, hosting worker. `npm run smoke` is the separate local browser check (see the README).
+`npm test` builds, then runs `node --test tests/*.test.mjs`: simulation rules (`game-model`, `campaigns`), story films (`story`), progression (`progress`, `contracts`, `daily`, `wingman-livery`), translations (`i18n`), renderer smoke (`world`), CSP and source contracts, markup, robustness. `npm run smoke` is the separate local browser check (see the README).
 
 ## Adding an aircraft
 
@@ -59,7 +58,7 @@ Winning stores `state.stars = starsFor(hull, maxHull)` (≥70 % → 3, ≥35 % �
 
 ## Story films
 
-`story.js` holds one chapter per historical mission, keyed by mission id and campaign (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the campaign's disclaimer (`STORY_DISCLAIMERS`) to its first film and returns nothing for the fictional strait. `src/ui/StoryFilm.jsx` draws the Channel chart for the Battle of Britain and the Pacific chart for the other campaigns and renders the film as a modal over the live title flyover in that theatre; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are listed in the README.
+`story.js` holds one chapter per historical mission, keyed by mission id and campaign (scenes with `time`, `place`, `title`, `body`, `view` of `map`/`sky`/`sea` and an optional chart `mark`); `filmFor(mission)` adds the campaign's disclaimer (`STORY_DISCLAIMERS`) to its first film and returns nothing for the fictional strait. `src/ui/StoryFilm.jsx` draws the Channel chart for the Battle of Britain and the Pacific chart for the other campaigns and renders the film as a modal over the live title flyover in that theatre; `main.film-on` sepia-grades the 3D canvas and hides the HUD. `App.begin()` shows the film before a campaign mission when films are on, then starts the run. Sources for the history are in [STORY_SOURCES.md](STORY_SOURCES.md).
 
 ## Daily Sortie
 

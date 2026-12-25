@@ -1,7 +1,7 @@
 // Story mode: a short interactive film before each historical mission, then you fly that moment in the aircraft of the day.
 // Midway (3-7 June 1942): times are local Midway times from the US Navy's combat narrative and NHHC H-Gram 006.
 // Battle of Britain (July-September 1940): dates and figures from the RAF Benevolent Fund timeline and IWM.
-// Pearl Harbor, Kure, Bodenplatte, Korea and Hanoi: US Air Force, Army, Smithsonian and other sources listed in the README.
+// Pearl Harbor, Kure, Bodenplatte, Korea and Hanoi: US Air Force, Army, Smithsonian and other sources listed in docs/STORY_SOURCES.md.
 // Aurora Front and Neon Skyline are fiction and say so.
 //
 // Scene `view`: "map" draws the campaign's chart; "sky" and "sea" grade the live 3D theatre behind the text.
