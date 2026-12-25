@@ -39,7 +39,7 @@ Progress and settings live only in `localStorage`. There is no account, backend 
 |---|---|---|---|
 | Steer | Cursor, `WASD` or arrows | Left thumb drag | Left stick |
 | Guns | Auto on target, or click / `Space` | GUNS | A / RT |
-| Missile or bomb | Right-click / `E` | MSL / BOMB | B / RB |
+| Missile or bomb | Right-click, `E` or `F` | MSL / BOMB | B / RB |
 | Afterburner | `Shift` | BURNER | LB / LT |
 | Change view | `V` | View button | Y |
 | Pause / sound | `Esc` or `P` / `M` | – | Start |
@@ -52,7 +52,8 @@ Node.js 22.12+ with the committed lockfile.
 npm ci
 npm run dev     # Vite dev server
 npm test        # builds, then node --test tests/*.test.mjs
-npm run smoke   # Playwright + Chrome UI smoke test against a local preview
+npm run preview # serves dist/client
+npm run smoke   # Playwright + Chrome UI smoke test; needs a build and `npm run preview -- --port 4173` running
 npm run build   # dist/client for Pages plus the Sites bundle in dist/
 ```
 

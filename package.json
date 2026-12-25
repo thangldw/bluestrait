@@ -17,7 +17,6 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/noto-sans": "^5.3.1",
-    "@phosphor-icons/react": "^2.1.10",
     "@vitejs/plugin-react": "6.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
