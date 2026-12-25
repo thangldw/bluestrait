@@ -2,7 +2,8 @@
 //   npm run build && npx vite preview --port 4173 --outDir dist/client &  then  npm run smoke
 // Uses Playwright and a local Chrome; set PLAYWRIGHT_MODULE / CHROME to override their paths.
 import assert from "node:assert/strict";
-const { chromium, devices } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const playwright = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const { chromium, devices } = playwright.default ?? playwright; // a path to the CommonJS entry only has the default export
 const url = process.env.SMOKE_URL || "http://localhost:4173/";
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const errors = [];
@@ -28,6 +29,8 @@ try {
   step("a run starts and the HUD shows");
   await pg.click("button.go"); await pg.waitForTimeout(4000);
   assert.ok(await pg.locator(".game.phase-playing").count(), "playing phase");
+  // Two games at once starve each other under software rendering, so end the first one.
+  await pg.context().close();
   const m = await page({ ...devices["Pixel 7"] });
   step("mobile run starts with touch controls");
   await m.tap("button.go"); await m.waitForTimeout(4000);
