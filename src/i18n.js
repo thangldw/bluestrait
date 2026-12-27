@@ -80,6 +80,7 @@ for (const [en, [vi, ja]] of Object.entries(added)) { VI[en] = vi; JA[en] = ja; 
 const guess = () => { const l = (typeof navigator !== "undefined" && navigator.language) || "en"; return l.startsWith("vi") ? "vi" : l.startsWith("ja") ? "ja" : "en"; };
 let lang = (() => { const v = readStore("strait-lang", ""); return DICTS[v] || v === "en" ? v : guess(); })();
 export const getLang = () => lang;
+if (typeof document !== "undefined") document.documentElement.lang = lang;   // the support dialog and screen readers go by this
 export function setLang(id) { lang = DICTS[id] || id === "en" ? id : "en"; writeStore("strait-lang", lang); if (typeof document !== "undefined") document.documentElement.lang = lang; }
 export function t(text, vars) {
   let out = (DICTS[lang] && DICTS[lang][text]) || text;

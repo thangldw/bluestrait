@@ -42,13 +42,39 @@ try {
   await m.tap("button.go"); await m.waitForTimeout(4000);
   assert.ok(await m.locator(".touch-controls button").count() >= 3, "touch buttons");
   await m.context().close();
+  step("the site's support button stays clear of the game");
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+    const s = await page({ viewport });
+    // Only the live site serves the shared script, so stand in for its button and its corner position.
+    await s.evaluate(() => {
+      if (document.querySelector(".support-floating-trigger")) return;
+      const css = new CSSStyleSheet(); css.replaceSync(".support-floating-trigger { position: fixed; right: 24px; bottom: 24px; z-index: 900; min-height: 44px; }");
+      document.adoptedStyleSheets.push(css);   // a style tag would be blocked by the page's own CSP
+      document.body.insertAdjacentHTML("beforeend", '<button type="button" class="support-floating-trigger support-coffee" aria-controls="supportDialog"><svg viewBox="0 0 24 24"></svg></button>');
+    });
+    const support = s.locator(".support-floating-trigger");
+    await support.click({ trial: true });
+    for (const b of await s.locator(".title-tabs button, .difficulty button").all()) await b.click({ trial: true, timeout: 5000 });
+    await s.click("button.go", { timeout: 5000 }); await s.waitForSelector(".game.phase-playing");
+    assert.equal(await support.isVisible(), false, "hidden in flight");
+    await s.context().close();
+  }
   if (gpu) {
     step("a run ends and its kill replay plays through");
     const r = await page({ viewport: { width: 900, height: 560 } });
     await r.evaluate(() => localStorage.setItem("strait-difficulty", "ace")); await r.reload(); await r.waitForSelector("button.go");
-    await r.click("button.go"); await r.waitForSelector(".game.phase-playing"); await r.keyboard.down("d");   // circling: in simulation always over within 90 s, with a kill
-    await r.waitForSelector(".debrief", { timeout: 120000 });
-    await r.getByRole("button", { name: /Replay last kill/ }).click(); await r.waitForSelector(".replay-badge");
+    const replayButton = r.getByRole("button", { name: /Replay last kill/ });
+    // Circling until the run ends (within 90 s). The game keeps only the last 480 frames, so a run whose last kill is older rightly offers no replay: fly again.
+    for (let tries = 1; ; tries++) {
+      await r.click("button.go"); await r.waitForSelector(".game.phase-playing"); await r.keyboard.down("d");
+      await r.waitForSelector(".debrief", { timeout: 120000 }); await r.keyboard.up("d"); await r.waitForTimeout(300);
+      if (await replayButton.count()) break;
+      assert.ok(tries < 5, "a run with a recent kill within 5 tries");
+      step("  no recent kill to replay, flying again");
+      await r.evaluate(() => { localStorage.clear(); localStorage.setItem("strait-difficulty", "ace"); }); await r.reload();   // back to mission 1: circling never sinks the ships of mission 2
+      await r.waitForSelector("button.go");
+    }
+    await replayButton.click(); await r.waitForSelector(".replay-badge");
     await r.waitForSelector(".replay-badge", { state: "detached", timeout: 20000 });
   }
   assert.deepEqual(errors, [], "no page errors");
