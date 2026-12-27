@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -31,6 +34,23 @@ const cspMeta = {
   },
 };
 
+// Lists the built files in the offline worker and names its cache after their contents. The .woff copies are left out:
+// every browser that runs the game takes .woff2.
+const offlineWorker = {
+  name: "offline-worker",
+  apply: "build",
+  writeBundle({ dir }) {
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
+      .map((f) => join(f.parentPath, f.name).slice(dir.length + 1).replaceAll("\\", "/"))
+      .filter((f) => !["sw.js", "index.html", "share.jpg"].includes(f) && !f.endsWith(".woff")).sort();
+    const hash = createHash("sha256");
+    for (const f of ["index.html", "sw.js", ...files]) hash.update(f).update(readFileSync(join(dir, f)));
+    const sw = readFileSync(join(dir, "sw.js"), "utf8"), marker = 'const BUILD = "dev", FILES = [];';
+    if (!sw.includes(marker)) throw new Error("sw.js: build marker not found");
+    writeFileSync(join(dir, "sw.js"), sw.replace(marker, `const BUILD = "${hash.digest("hex").slice(0, 12)}", FILES = ${JSON.stringify(files.map((f) => `./${f}`))};`));
+  },
+};
+
 export default defineConfig({
   base: "./",
   build: {
@@ -56,5 +76,5 @@ export default defineConfig({
       clientFiles: ["./src/main.jsx"],
     },
   },
-  plugins: [react(), cspMeta],
+  plugins: [react(), cspMeta, offlineWorker],
 });

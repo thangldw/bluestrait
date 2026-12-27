@@ -50,7 +50,7 @@ export const AIRCRAFT = [
   { id: 15, name: "F-4 Phantom", era: "cold", role: "Heavy two-seat fighter", stats: { agility: 0.9, guns: 1, hull: 120 }, missiles: 2, color: [0.42, 0.44, 0.36],
     body: [[0, -6], [0.5, -5.4], [0.8, -3.4], [1.4, -2], [1.4, 3.4], [0.9, 4.6], [0, 4.6]], wing: [[1.3, -1.2], [3.6, 1.6], [4.3, 1.5], [4.3, 2.3], [1.3, 2.8]],
     stab: [[0.9, 3.6], [2.6, 4.9], [2.6, 5.4], [0.9, 4.8]], fin: [[2.1, 0], [4.4, 0], [4.8, 1.6], [3.8, 1.6]], finX: 0, cant: 0, nozzles: [[-0.55, 4.6, 0.45], [0.55, 4.6, 0.45]], hump: [0.75, 0.55, 3.6] },
-  { id: 16, name: "B-52", era: "cold", role: "Strategic bomber", stats: { agility: 0.4, guns: 0.6, hull: 260 }, missiles: 0, color: [0.55, 0.55, 0.52],
+  { id: 16, name: "B-52", era: "cold", role: "Strategic bomber", stats: { agility: 0.4, guns: 0.6, hull: 170 }, missiles: 0, color: [0.55, 0.55, 0.52],
     body: [[0, -7.5], [0.8, -7], [1, -5], [0.9, 5.5], [0.5, 7.5], [0, 7.5]], wing: [[0.9, -2], [8.8, 2.2], [9, 3], [0.9, 1.2]],
     stab: [[0.5, 5.6], [3, 7], [3, 7.6], [0.5, 7.4]], fin: [[2.4, 0], [6, 0], [6.4, 2.4], [5, 2.4]], finX: 0, cant: 0, nozzles: [[-2.6, 0.6, 0.4], [-5, 2, 0.4], [2.6, 0.6, 0.4], [5, 2, 0.4]], hump: [0.7, 0.6, 3] },
   { id: 17, name: "F-86 Sabre", era: "korea", role: "Six guns, steady in a turn", stats: { agility: 1, guns: 1.15, hull: 100 }, missiles: 0, color: [0.7, 0.72, 0.72],

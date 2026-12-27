@@ -1,8 +1,8 @@
 // Workshop: credits earned with every run's XP buy upgrades that apply to every aircraft. Pure; App.jsx stores it.
 export const PARTS = [
-  { id: "engine", icon: "⚙️", name: "Engine", effect: "+4% speed" },
-  { id: "armor", icon: "🛡️", name: "Armour", effect: "+8% hull" },
-  { id: "guns", icon: "🎯", name: "Guns", effect: "+8% gun damage" },
+  { id: "engine", name: "Engine", effect: "+4% speed" },
+  { id: "armor", name: "Armour", effect: "+8% hull" },
+  { id: "guns", name: "Guns", effect: "+8% gun damage" },
 ];
 export const MAX_LEVEL = 5, COSTS = [300, 700, 1200, 2000, 3000];
 const lvl = (v) => Math.min(MAX_LEVEL, Math.max(0, Math.floor(Number(v) || 0)));

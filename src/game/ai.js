@@ -29,11 +29,13 @@ export function updateEnemy(state, e, dt, rng) {
     if (e.mode === "attack") state.attackers--;
     e.mode = "evade"; e.modeT = 1.2 + rng() * 1.2;
   } else if (e.modeT <= 0) {
-    if (playing && e.mode !== "attack" && state.attackers < CFG.maxAttackers) { e.mode = "attack"; e.modeT = 6 + rng() * 4; state.attackers++; }
+    if (playing && e.mode !== "attack" && state.attackers < state.rules.attackers) { e.mode = "attack"; e.modeT = 6 + rng() * 4; state.attackers++; }
     else {
       if (e.mode === "attack") state.attackers--;
       e.mode = "flank"; e.modeT = 3 + rng() * 3; const a = rng() * 6.283;
       e.wx = p.x + Math.cos(a) * 340; e.wy = clamp(p.y + (rng() - 0.5) * 200, CFG.minAltitude + 50, CFG.maxAltitude - 50); e.wz = p.z + Math.sin(a) * 340;
+      // aces do not circle: they work their way round behind the player and attack from there
+      if (e.ace) { e.wx = p.x - p.fx * 260 - p.fz * 120 * (a > 3.14 ? 1 : -1); e.wy = clamp(p.y + 60, CFG.minAltitude + 50, CFG.maxAltitude - 50); e.wz = p.z - p.fz * 260 + p.fx * 120 * (a > 3.14 ? 1 : -1); e.modeT *= 0.7; }
     }
   }
   const lead = dist / CFG.enemyBulletSpeed;
