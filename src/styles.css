@@ -393,3 +393,65 @@ h1 em { font-style: normal; color: var(--accent); }
 .save-transfer small { color: var(--dim); }
 .update-toast { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgba(8, 18, 32, 0.92); color: #fff; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .update-toast button { font-size: 12px; padding: 5px 12px; }
+
+/* ---- Finish: glass panels with one lit edge and cut corners, in the colour of the era ---- */
+:root { --glass: linear-gradient(160deg, rgba(20, 38, 60, 0.82), rgba(6, 13, 24, 0.84) 62%); --edge: rgba(150, 205, 240, 0.2); --cut: 12px; }
+.era-ww2 { --hud: #ffc478; --hud-rgb: 255, 196, 120; } .era-future { --hud: #78e1ff; --hud-rgb: 120, 225, 255; } .game { --hud-line: rgba(var(--hud-rgb, 90, 255, 170), 0.75); }
+
+.menu { background: linear-gradient(180deg, rgba(4, 10, 20, 0.86), rgba(4, 10, 20, 0.45) 70px, transparent 170px), linear-gradient(90deg, rgba(4, 10, 20, 0.72), rgba(4, 10, 20, 0.2) 40%, transparent 62%), linear-gradient(0deg, rgba(4, 10, 20, 0.82), rgba(4, 10, 20, 0.3) 30%, transparent 52%); }
+h1 em { text-shadow: 0 0 22px rgba(56, 225, 255, 0.5); }
+.title-tabs button { position: relative; transition: color 0.15s; }
+.title-tabs button[aria-pressed="true"] { background: linear-gradient(0deg, rgba(56, 225, 255, 0.17), transparent 75%); }
+.title-tabs button[aria-pressed="true"] .icon { color: var(--accent); }
+.modes, .campaigns { gap: 3px; }
+.mode, .campaign { background: linear-gradient(90deg, rgba(13, 27, 45, 0.88), rgba(7, 15, 27, 0.6)); transition: background 0.15s, padding-left 0.15s; }
+.mode:hover, .campaign:hover { background: linear-gradient(90deg, rgba(36, 66, 96, 0.95), rgba(16, 32, 52, 0.72)); padding-left: 16px; }
+.mode[aria-pressed="true"], .campaign[aria-selected="true"] { background: linear-gradient(90deg, rgba(24, 116, 148, 0.95), rgba(10, 40, 62, 0.72)); }
+.menu .briefing-head h2 { font-size: clamp(38px, 5.6vw, 72px); letter-spacing: -0.005em; text-shadow: 0 2px 2px rgba(0, 0, 0, 0.35), 0 6px 34px rgba(0, 0, 0, 0.55); }
+.mission, .jet, .panel, .pilot, .daily, .contracts, .workshop { background: var(--glass); border-color: var(--edge); }
+.mission { position: relative; transition: transform 0.15s, border-color 0.15s; }
+.mission:hover:not(:disabled) { transform: translateY(-3px); }
+.mission[aria-pressed="true"] { background: linear-gradient(160deg, rgba(30, 128, 160, 0.92), rgba(9, 42, 64, 0.92) 70%); box-shadow: inset 0 0 0 1px var(--accent), 0 8px 30px rgba(20, 170, 215, 0.28); }
+.mission:disabled { background: rgba(7, 15, 27, 0.62); }
+.stars i { font-size: 16px; } .stars i.on { text-shadow: 0 0 10px rgba(255, 209, 102, 0.6); }
+.jet { transition: border-color 0.15s, transform 0.15s; } .jet:hover:not(:disabled) { transform: translateY(-2px); }
+.jet[aria-pressed="true"] { background: linear-gradient(160deg, rgba(26, 104, 132, 0.9), rgba(9, 38, 58, 0.9) 70%); }
+.jet[aria-pressed="true"] svg, .go-jet svg { filter: drop-shadow(0 0 9px rgba(110, 215, 255, 0.55)); }
+.menu-go { background: linear-gradient(0deg, rgba(4, 9, 18, 0.95), rgba(8, 18, 32, 0.8)); border-top-color: var(--edge); }
+.difficulty { background: rgba(255, 255, 255, 0.04); } .difficulty button[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
+.go { position: relative; overflow: hidden; background: linear-gradient(180deg, #ffe3a0, #ffcb55 55%, #f5b32f); box-shadow: 0 6px 26px rgba(255, 190, 70, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.65); transition: box-shadow 0.15s, transform 0.1s; }
+.go:hover { background: linear-gradient(180deg, #fff0c6, #ffd670 55%, #fdbf40); box-shadow: 0 8px 34px rgba(255, 200, 90, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
+.track i { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 60%); }
+
+/* in flight */
+.chip { position: relative; padding: 8px 14px; border-radius: 0; background: linear-gradient(170deg, rgba(14, 30, 48, 0.74), rgba(4, 11, 21, 0.6)); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.chip::before { content: ""; position: absolute; inset: 0 var(--cut) auto 0; height: 2px; background: linear-gradient(90deg, var(--hud-line), transparent); }
+.hud-kills::before, .hud-arms::before { background: linear-gradient(270deg, var(--hud-line), transparent); }
+.hud-wave::before { inset-inline: 0; background: linear-gradient(90deg, transparent, var(--hud-line), transparent); }
+.chip strong { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); } .hud-score strong, .hud-kills strong { font-size: 30px; }
+.era-ww2 .game-hud .chip { background: linear-gradient(170deg, rgba(52, 38, 20, 0.78), rgba(22, 15, 8, 0.66)); }
+.era-future .game-hud .chip { background: linear-gradient(170deg, rgba(16, 44, 70, 0.72), rgba(22, 10, 44, 0.62)); }
+.hud-hull { width: 262px; }
+.hud-hull > .track { height: 11px; border-radius: 0; -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent calc(10% - 3px) 10%); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent calc(10% - 3px) 10%); }
+.focus-meter.full .track { box-shadow: 0 0 10px rgba(56, 225, 255, 0.7); overflow: visible; }
+.arm .pips i { transform: skewX(-14deg); }
+.radio, .lesson { background: linear-gradient(100deg, rgba(14, 30, 48, 0.86), rgba(4, 11, 21, 0.66)); } .radio { border-left: 3px solid var(--gold); }
+.streak-callout { background: linear-gradient(180deg, #fff3cf 10%, #ffd166 50%, #f09a2a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.75)); }
+.medal-toast { background: linear-gradient(180deg, #ffe7ad, #ffc957); box-shadow: 0 6px 28px rgba(255, 190, 70, 0.4); }
+.touch-controls button { background: radial-gradient(circle at 35% 25%, rgba(70, 110, 145, 0.55), rgba(5, 13, 24, 0.6) 70%); }
+.reduced-motion :is(.mission, .jet, .mode, .campaign, .go) { transition: none; } .reduced-motion :is(.mission, .jet):hover { transform: none !important; }
+@media (prefers-reduced-motion: reduce) { .mission, .jet, .mode, .campaign, .go { transition: none; } .mission:hover, .jet:hover { transform: none !important; } }
+@media (max-width: 760px) { .menu .briefing-head h2 { font-size: 38px; } .menu { background: linear-gradient(0deg, rgba(4, 10, 20, 0.95) 40%, rgba(4, 10, 20, 0.12) 66%, rgba(4, 10, 20, 0.2) 82%, rgba(4, 10, 20, 0.8)); } }
+@media (max-height: 520px) { .menu .briefing-head h2 { font-size: 32px; } .chip { padding: 5px 10px; --cut: 8px; } .hud-score strong { font-size: 22px; } .game.touch .hud-hull { width: 190px; } .hud-hull > .track { height: 8px; } }
+@media (max-height: 800px) and (min-height: 521px) and (min-width: 761px) { .menu .briefing-head h2 { font-size: clamp(38px, 4.8vw, 60px); } }
+@media (orientation: portrait) and (max-width: 760px) { .game.touch .hud-hull { width: 160px; } }
+.menu.tab-pilot, .menu.tab-settings { background: rgba(5, 12, 22, 0.76); }
+.game:has(.menu) .fps-badge { top: auto; bottom: 96px; left: auto; right: 14px; }
+
+/* language pill in the header, as in BizRoll */
+.menu-lang { flex: none; width: 52px; height: 32px; margin-left: -12px; padding: 0; text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; font: 600 15px/1 var(--display); color: var(--ink); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 16px; cursor: pointer; }
+.menu-lang:hover { background: rgba(255, 255, 255, 0.14); } .menu-lang option { color: #f2f6fa; background: #0d1b2d; }
+@media (max-width: 1080px) { .menu-lang { margin-left: -2px; } }
+@media (min-width: 761px) and (max-width: 940px) { .menu-rank .track { width: 44px; } }
+@media (max-width: 760px) { .menu-lang { width: 46px; height: 30px; margin-left: 0; } }
+@media (min-width: 761px) and (max-width: 840px) { .title-tabs .icon { display: none; } }

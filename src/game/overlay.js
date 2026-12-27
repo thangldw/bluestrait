@@ -57,7 +57,7 @@ export function drawOverlay(g, size, state, view, proj, pointer) {
     if (future) { g.strokeStyle = `rgba(${HC},.35)`; g.beginPath(); g.arc(bs.x, bs.y, 34 * dp, -0.6, 0.6); g.moveTo(bs.x - 34 * dp * Math.cos(0.6), bs.y - 34 * dp * Math.sin(0.6)); g.arc(bs.x, bs.y, 34 * dp, Math.PI - 0.6, Math.PI + 0.6); g.stroke(); g.strokeStyle = `rgba(${HC},.95)`; }
     // heading tape
     const hdg = ((p.yaw * 180 / Math.PI) % 360 + 360) % 360, ty = Math.max(H * 0.15, 122 * dp), ppd = 7 * dp;
-    const plate = (x, y, w, h) => { g.save(); g.shadowBlur = g.shadowOffsetX = g.shadowOffsetY = 0; g.fillStyle = `rgba(5,13,24,${size.lite ? 0.55 : 0.42})`; g.fillRect(x, y, w, h); g.restore(); };   // keeps the numbers readable over cloud and haze
+    const plate = (x, y, w, h) => { g.save(); g.shadowBlur = g.shadowOffsetX = g.shadowOffsetY = 0; const shade = g.createLinearGradient(x, 0, x + w, 0), a = size.lite ? 0.6 : 0.5; for (const [k, v] of [[0, 0], [0.22, a], [0.78, a], [1, 0]]) shade.addColorStop(k, `rgba(5,13,24,${w > h * 4 ? v : a})`); g.fillStyle = shade; g.fillRect(x, y, w, h); g.restore(); };   // keeps the numbers readable over cloud and haze
     if (!bare) { plate(cx - 34 * ppd, ty - 21 * dp, 68 * ppd, 31 * dp); g.fillStyle = `rgba(${HC},.95)`; }
     if (!bare) for (let k = Math.ceil((hdg - 32) / 10) * 10; k <= hdg + 32; k += 10) { const x = cx + (k - hdg) * ppd; g.beginPath(); g.moveTo(x, ty); g.lineTo(x, ty + 7 * dp); g.stroke(); g.fillText(String(((k % 360) + 360) % 360).padStart(3, "0"), x, ty - 10 * dp); }
     if (!bare) { g.beginPath(); g.moveTo(cx, ty + 16 * dp); g.lineTo(cx - 5 * dp, ty + 24 * dp); g.lineTo(cx + 5 * dp, ty + 24 * dp); g.closePath(); g.stroke(); }
