@@ -442,7 +442,9 @@ export default {
   "Ace",
   "Huyền thoại"
  ],
+ "radio": {"start": ["Pip đây! Tôi canh phía sau cho bạn.", "Cất cánh! Giữ bầu trời luôn xanh nhé.", "Bạn sẵn sàng thì tôi cũng sẵn sàng!"], "wave": ["Địch trên radar!", "Chúng tới rồi, tập trung nào!", "Chú ý, có mục tiêu mới!"], "ships": ["Có tàu bên dưới! Coi chừng phòng không.", "Thấy tàu tuần tra. Cẩn thận pháo của chúng!"], "boss": ["Soái hạm kìa! To thật, to thật!", "Soái hạm đang tới. Bạn làm được!"], "ace": ["Hạ một ace! Giỏi ghê.", "Ace rơi rồi! Tôi sẽ kể cho cả đội."], "streak": ["Bạn đang bay cực đỉnh!", "Oa, chừa cho tôi vài chiếc với!", "Không ai cản nổi!"], "low": ["Thân máy bay hỏng nặng! Nhặt gói sửa chữa đi!", "Từ từ thôi, bạn đang bốc khói!", "Thoát ra và sửa chữa đã!"], "pickup": ["Nhặt khéo lắm!", "Ồ, lấp lánh!", "Hay, cái này có ích đấy."], "clear": ["Trời quang rồi. Thở chút đi.", "Tốt lắm! Đợt sau sắp tới.", "Yên ắng... tạm thời thôi."], "won": ["Xong nhiệm vụ! Tôi mời đồ ăn vặt.", "Làm được rồi! Eo biển an toàn.", "Bay đẹp như sách giáo khoa!"], "inbound": ["Tên lửa! Lộn vòng hoặc thả mồi nhiệt!", "Chúng phóng rồi! Tránh đi!", "Có tên lửa bám theo bạn!"], "dodge": ["Thấy cú lộn đó chưa?!", "Quá chậm so với bạn!", "Mượt ghê!"], "mine": ["Hạ được một chiếc! Bạn thấy không?", "Pip ghi một bàn!", "Chíp chíp, địch rơi rồi!"], "cover": ["Tôi bám sát cánh bạn.", "Tôi sẽ chặn chúng cho bạn."], "attack": ["Đi săn đây!", "Rõ, để tôi lo!"], "rage": ["Nó nổi giận rồi! Coi chừng tên lửa!", "Nó bị thương và đang điên lên!"], "over": ["Bạn bị hạ rồi! Lần sau mình thắng.", "Nhảy dù đi! Tôi yểm trợ.", "Không sao, mình bay lại."]},
  "medals": {
+  "dodger": ["Đấu sĩ bò tót", "Né ba tên lửa bằng cú lộn sát nút trong một lượt bay"], "decoyer": ["Pháo hoa", "Lừa năm tên lửa bằng mồi nhiệt trong một lượt bay"],
   "first-blood": [
    "Phát súng đầu",
    "Bắn rơi chiếc máy bay đầu tiên"

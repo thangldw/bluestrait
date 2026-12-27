@@ -229,7 +229,7 @@ export const MISSIONS = [
     waves: [{ air: 4, aces: 3 }, { air: 3, aces: 3, boss: 1 }] },
   { id: "neon-blackout", campaign: "neon", name: "Blackout", aircraft: 27,
     brief: "The swarm has cut the power. Hive carriers are heading for the arcology in the dark between the towers.",
-    goal: { type: "target", target: { x: 0, z: 700, name: "ARCOLOGY" }, allowed: 1 },
+    goal: { type: "target", target: { x: 0, z: 700, name: "ARCOLOGY" }, allowed: 2 },
     waves: [{ bombers: 4, air: 3, aces: 1 }, { bombers: 5, air: 2, aces: 2 }] },
   { id: "neon-last-light", campaign: "neon", name: "Last Light", aircraft: 26,
     brief: "Everything the swarm has left, and its queen. The city is watching.",

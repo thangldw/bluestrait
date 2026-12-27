@@ -10,11 +10,17 @@ Progress stays in your browser; you can export it to a file and import it on ano
 
 ## What is in the game
 
+- **Dogfights:** enemy missiles you dodge with a well-timed barrel roll or lure away with flares, and Focus, which slows the world for
+  a moment once kills and dodges have filled it.
+- **Pip:** a wingman who covers you or hunts on your order. Turn Pip off in the Hangar.
+- **Flight School:** seven short lessons, one control each.
+- **Three difficulties:** Recruit, Pilot and Ace.
+- **Challenge links:** send a friend a link to your score; no account or server involved.
 - **Campaigns:** five missions each, harder as you go. Speed, sights and weapons follow the era: guns only in the Second World War
   and Korea, heat-seeking missiles from 1972.
 - **Other modes:** Survival, a Daily Sortie that is the same for every player, and ten Ace Duels.
 - **Progress:** stars, ranks, medals, daily contracts, an aircraft logbook, Workshop upgrades and paint schemes.
-- **Settings:** four graphics levels, narration, sound and reduced motion.
+- **Settings:** automatic graphics that adapt to the device, or five fixed levels; a 30 FPS power saver, narration, sound and reduced motion.
 
 | Campaign | Where | You fly | Against |
 |---|---|---|---|
@@ -34,11 +40,15 @@ Progress stays in your browser; you can export it to a file and import it on ano
 | Action | Keyboard / mouse | Touch | Gamepad |
 |---|---|---|---|
 | Steer | Cursor, `WASD` or arrows | Left thumb drag | Left stick |
-| Guns | Auto on target, or click / `Space` | GUNS | A / RT |
-| Missile or bomb | Right-click, `E` or `F` | MSL / BOMB | B / RB |
-| Afterburner | `Shift` | BURNER | LB / LT |
+| Guns | Auto on target, or click / `Space` | Big button | A / RT |
+| Missile or bomb | Right-click, `E` or `F` | Missile button | B / RB |
+| Barrel roll | `Q`, or double-tap `A` / `D` | Roll button | X |
+| Flares | `C` | Flare button | D-pad down / R3 |
+| Focus | `X` | Focus button, when full | D-pad up / L3 |
+| Pip's orders | `G` | COVER / HUNT button | D-pad left |
+| Afterburner | `Shift` | Double-arrow button | LB / LT |
 | Change view | `V` | View button | Y |
-| Pause / sound | `Esc` or `P` / `M` | – | Start |
+| Pause / sound | `Esc` or `P` / `M` | Pause button / Settings | Start |
 
 ## Run it locally
 
@@ -53,7 +63,8 @@ npm run preview  # serves the build in dist/client
 
 `npm run smoke` plays the built game in Chrome, on desktop and mobile sizes. It needs Playwright, which is not a dependency, and
 `npm run preview -- --port 4173` running in another terminal. `PLAYWRIGHT_MODULE`, `CHROME` and `SMOKE_URL` override the
-Playwright path, the Chrome path and the address.
+Playwright path, the Chrome path and the address. `SMOKE_GPU=1` renders on the graphics card and also plays a
+whole run and its replay.
 
 ## Where things are
 

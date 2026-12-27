@@ -16,9 +16,12 @@ import { applyRun, cleanContracts } from "./game/contracts.js";
 import { cleanLogbook, logRun } from "./game/logbook.js";
 import { Logbook } from "./ui/Logbook.jsx";
 import { MissionIntro } from "./ui/MissionIntro.jsx";
-import { LANGS, getLang, setLang, t } from "./i18n.js";
+import { LANGS, getLang, setLang, t, tc } from "./i18n.js";
 import { buy, cleanWorkshop, earn } from "./game/workshop.js";
-import { EMBLEM } from "./ui/GameOverlays.jsx";
+import { DIFFICULTIES } from "./game/combat.js";
+import { challengeHash, parseChallenge } from "./game/challenge.js";
+import { guessLevel, isLevel, lowerLevel } from "./game/quality.js";
+import { gpuName } from "./webgl.js";
 import { shouldIgnoreKey } from "./input.js";
 
 const storedAircraft = () => { const id = Number(readStore("strait-aircraft", 0)); return Number.isInteger(id) && id >= 0 && id < AIRCRAFT.length ? id : 0; };
@@ -46,19 +49,26 @@ export function App() {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(() => readStore("strait-reduced-motion", "false") === "true");
-  // graphics quality: phones start on Medium, computers on High
   const [showFps, setShowFps] = useState(() => readStore("strait-fps", "false") === "true");
   useEffect(() => { writeStore("strait-fps", showFps); }, [showFps]);
   const fpsRef = useRef(null);
   useEffect(() => {   // frames counted over half a second, written straight to the badge
     if (!showFps) return undefined;
-    let frame = 0, n = 0, t0 = performance.now();
-    const tick = (now) => { n++; if (now - t0 >= 500) { if (fpsRef.current) fpsRef.current.textContent = `${Math.round(n * 1000 / (now - t0))} FPS`; n = 0; t0 = now; } frame = requestAnimationFrame(tick); };
+    let frame = 0, n = framesRef.current, t0 = performance.now();
+    const tick = (now) => { if (now - t0 >= 500) { if (fpsRef.current) fpsRef.current.textContent = `${Math.round((framesRef.current - n) * 1000 / (now - t0))} FPS`; n = framesRef.current; t0 = now; } frame = requestAnimationFrame(tick); };
     frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
   }, [showFps]);
-  const [hangarView, setHangarView] = useState(false);
-  const [quality, setQuality] = useState(() => { const q = readStore("strait-quality", ""); return ["low", "medium", "high", "ultra"].includes(q) ? q : typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "medium" : "high"; });
-  useEffect(() => { writeStore("strait-quality", quality); }, [quality]);
+  const [tab, setTab] = useState("fly");
+  // graphics: "auto" or a level. Automatic starts from a guess, steps down when frames come slowly, and remembers where it ended up.
+  // Before Automatic existed the default level was stored as if chosen, so a stored default without the "-set" mark counts as Automatic.
+  const [graphics, setGraphicsState] = useState(() => { const q = readStore("strait-quality", ""); return isLevel(q) && (readStore("strait-quality-set", "") === "true" || q !== (coarsePointer() ? "medium" : "high")) ? q : "auto"; });
+  const guess = () => guessLevel({ coarse: coarsePointer(), memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency, gpu: gpuName });
+  const [autoLevel, setAutoLevel] = useState(() => { const q = readStore("strait-quality-auto", ""); return isLevel(q) ? q : guess(); });
+  const quality = graphics === "auto" ? autoLevel : graphics;
+  const setGraphics = (q) => { setGraphicsState(q); writeStore("strait-quality", q); writeStore("strait-quality-set", "true"); if (q === "auto") { setAutoLevel(guess()); writeStore("strait-quality-auto", ""); } };
+  const onSlow = (at) => { const q = lowerLevel(at); if (q) { setAutoLevel(q); writeStore("strait-quality-auto", q); } };
+  const [saver, setSaver] = useState(() => readStore("strait-saver", "false") === "true");
+  useEffect(() => { writeStore("strait-saver", saver); }, [saver]);
   const [soundEnabled, setSoundEnabled] = useState(() => readStore("strait-sound", "true") !== "false");
   const [best, setBest] = useState(() => Number(readStore("strait-best", 0)) || 0);
   const [aircraftId, setAircraftId] = useState(storedAircraft);
@@ -88,6 +98,13 @@ export function App() {
   const [storyEnabled, setStoryEnabled] = useState(() => readStore("strait-story", "true") !== "false");
   const [narration, setNarration] = useState(() => readStore("strait-narration", "true") !== "false");
   useEffect(() => { writeStore("strait-narration", narration); }, [narration]);
+  const [difficulty, setDifficulty] = useState(() => { const d = readStore("strait-difficulty", "pilot"); return Object.hasOwn(DIFFICULTIES, d) ? d : "pilot"; });
+  useEffect(() => { writeStore("strait-difficulty", difficulty); }, [difficulty]);
+  const [allyOn, setAllyOn] = useState(() => readStore("strait-ally", "true") !== "false");
+  useEffect(() => { writeStore("strait-ally", allyOn); }, [allyOn]);
+  const [trained, setTrained] = useState(() => readStore("strait-trained", "false") === "true");
+  // a challenge from a link: { mission, score, difficulty }, and `on` while (and just after) it is being flown
+  const [rival, setRival] = useState(() => (typeof location === "object" ? parseChallenge(location.hash) : null));
   const [film, setFilm] = useState(null);   // { mission, then: "play" | "back" } while a story film is showing
   // campaign missions open with their story film unless films are turned off
   useEffect(() => { writeStore("strait-story", storyEnabled); }, [storyEnabled]);
@@ -105,13 +122,31 @@ export function App() {
   const [logbook, setLogbook] = useState(() => { try { return cleanLogbook(JSON.parse(readStore("strait-logbook", "[]"))); } catch { return []; } });
   const [logbookOpen, setLogbookOpen] = useState(false);
   const contractsToday = contracts.day === today ? contracts : cleanContracts(null, today);
-  const { uiSound, hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality, titleShift: hangarView && typeof innerWidth === "number" && innerWidth >= 1200 ? 0.22 : 0 });
+  const { framesRef, uiSound, hud, toast, callout, radio, runRef, start, chase, toggleView, touch, paused, setPaused, quit, preview, takePhoto, replay, replaying, stopReplay, canReplay } = useGame({ canvasRef, overlayRef, reducedMotion, soundEnabled, onPad, livery, quality, auto: graphics === "auto", saver, onSlow, titleView: tab });
   const flyDaily = () => { setDailyRun(today); setDailyResult(null); start(aircraftId, -1, { seed: seedFor(today), mod: modifierFor(today).id }); };   // no upgrades: the Daily Sortie is the same for everyone
+  const opts = { difficulty, ally: allyOn };
+  const clearRun = () => { setDailyRun(null); setDailyResult(null); setRival((r) => (r ? { ...r, on: false } : r)); };
   const begin = () => {
-    setDailyRun(null); setDailyResult(null); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission, null, workshop); };
+    clearRun(); if (mission >= 0 && storyEnabled && filmFor(mission).length) setFilm({ mission, then: "play" }); else start(flying, mission, null, workshop, opts); };
+  const train = () => { clearRun(); start(0, -1, null, null, { training: true }); };
+  // the same run again: school, today's sortie, the challenge, or the mission just flown
+  const again = () => {
+    if (hud.lesson) train(); else if (dailyRun || dailyResult) flyDaily(); else if (rival?.on) acceptRival();
+    else { clearRun(); start(hud.aircraftId, hud.mission, null, workshop, opts); } };
+  const acceptRival = () => {
+    const m = MISSIONS[rival.mission]; setDailyRun(null); setDailyResult(null); setRival({ ...rival, on: true });
+    start(m ? m.aircraft ?? aircraftId : aircraftId, rival.mission, null, workshop, { ...opts, difficulty: rival.difficulty }); };
+  const share = async () => {
+    const url = location.origin + location.pathname + challengeHash({ mission: hud.mission, score: hud.score, difficulty: hud.difficulty });
+    const text = t("I scored {n} in Blue Strait ({name}). Beat that!", { n: hud.score.toLocaleString("en-US"), name: MISSIONS[hud.mission]?.name ?? t("Survival") });
+    try {
+      if (touchUi && navigator.share) await navigator.share({ text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); setMedalToast({ text: t("CHALLENGE LINK COPIED"), at: performance.now() }); }
+    } catch (error) { if (error?.name !== "AbortError") setMedalToast({ text: t("COULD NOT COPY THE LINK"), at: performance.now() }); }
+  };
   const endFilm = () => {
     const f = film; setFilm(null);
-    if (f?.then === "play") start(flying, f.mission, null, workshop);
+    if (f?.then === "play") start(flying, f.mission, null, workshop, opts);
   };
   // the title and the films show the chosen campaign's theatre behind them
   const showTime = (mission >= 0 && MISSIONS[mission].time) || camp.time || "day";
@@ -120,16 +155,16 @@ export function App() {
   padRef.current = (command) => {
     if (film) { if (command === "start") endFilm(); return; }
     if (command === "view") toggleView();
-    else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else begin(); }
+    else if (command === "start") { if (hud.phase === "playing") setPaused(!paused); else if (hud.lesson) quit(); else begin(); }
   };
 
   // the title card shown as each run begins
   const [intro, setIntro] = useState(null);
   useEffect(() => {
-    if (hud.phase !== "playing" || hud.score !== 0 || hud.wave > 1) return;
+    if (hud.phase !== "playing" || hud.score !== 0 || hud.wave > 1 || hud.lesson) return;
     const m = MISSIONS[hud.mission], c = m ? CAMPAIGNS.find((q) => q.id === m.campaign) : null;
-    const g = m?.goal, goal = g?.type === "target" ? t("Protect {name}", { name: g.target.name }) : g?.type === "timer" ? `${g.label} ${g.seconds}s` : m ? t("Clear every wave") : dailyRun ? modifierFor(dailyRun).name : t("Survive as long as you can");
-    setIntro({ at: performance.now(), emblem: EMBLEM[c?.id ?? "strait"], eyebrow: c ? `${c.name.toUpperCase()} · ${c.year}` : dailyRun ? t("DAILY SORTIE") : t("Survival").toUpperCase(), name: m?.name ?? (dailyRun ? t("Daily Sortie") : t("Survival")), goal, time: (m && (m.time || c.time)) || "day" });
+    const g = m?.goal, goal = g?.type === "target" ? t("Protect {name}", { name: g.target.name }) : g?.type === "timer" ? `${t(g.label)} ${g.seconds}s` : m ? t("Clear every wave") : dailyRun ? tc("mods", modifierFor(dailyRun).id)?.[0] || modifierFor(dailyRun).name : t("Survive as long as you can");
+    setIntro({ at: performance.now(), emblem: c?.id ?? (dailyRun ? "daily" : "survival"), eyebrow: c ? `${c.name.toUpperCase()} · ${c.year === "Fiction" ? t("Fiction") : c.year}` : dailyRun ? t("DAILY SORTIE") : t("Survival").toUpperCase(), name: m?.name ?? (dailyRun ? t("Daily Sortie") : t("Survival")), goal, time: (m && (m.time || c.time)) || "day" });
   }, [hud.phase === "playing" && hud.score === 0 && hud.wave <= 1]);   // eslint-disable-line react-hooks/exhaustive-deps -- once as each run starts
   // photo mode: the 3D view without the HUD, saved as a PNG
   const savePhoto = () => takePhoto((url) => {
@@ -151,25 +186,27 @@ export function App() {
       const next = current.slice(); next[hud.mission] = hud.stars; writeStore("strait-stars", JSON.stringify(next)); return next;
     });
   }, [hud.phase, hud.mission, hud.stars]);
+  // Flight School earns nothing but the wings; the effects below that bank a run all skip it
+  useEffect(() => { if (hud.phase === "won" && hud.lesson) { setTrained(true); writeStore("strait-trained", "true"); } }, [hud.phase, hud.lesson]);
   // medals unlock the moment they are earned; XP is banked when the run ends
   useEffect(() => {
-    if (hud.phase !== "playing" && hud.phase !== "over" && hud.phase !== "won") return;
+    if (hud.lesson || (hud.phase !== "playing" && hud.phase !== "over" && hud.phase !== "won")) return;
     const run = { ...runRef.current, wave: Math.max(runRef.current.wave, hud.wave) };
     const fresh = earnedMedals(run, profile.medals);
     if (fresh.length === 0) return;
     const next = { ...profile, medals: [...profile.medals, ...fresh] };
     setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
     setLastRun((current) => ({ xp: current?.xp ?? 0, rankUp: current?.rankUp ?? false, medals: [...(current?.medals ?? []), ...fresh] }));
-    setMedalToast({ text: `MEDAL · ${MEDALS.find((m) => m.id === fresh[0]).name.toUpperCase()}`, at: performance.now() });
+    setMedalToast({ text: `${t("MEDAL")} · ${(tc("medals", fresh[0])?.[0] || MEDALS.find((m) => m.id === fresh[0]).name).toUpperCase()}`, at: performance.now() });
   }, [hud.phase, hud.kills, hud.wave, hud.stars, profile, runRef]);
   useEffect(() => {
     if (hud.phase === "playing" && hud.score === 0) setLastRun(null);
-    if (hud.phase !== "over" && hud.phase !== "won") return;
+    if (hud.lesson || (hud.phase !== "over" && hud.phase !== "won")) return;
     // the run also fills today's contracts (bonus XP) and adds new aircraft to the logbook
     const run = runRef.current, c = applyRun(contracts, today, run), lb = logRun(logbook, run, hud.aircraftId);
     setContracts(c.record); writeStore("strait-contracts", JSON.stringify(c.record));
     if (lb.added.length) { setLogbook(lb.list); writeStore("strait-logbook", JSON.stringify(lb.list)); }
-    if (c.completed.length || lb.added.length) setMedalToast({ text: c.bonus ? "ALL CONTRACTS DONE · PIP'S GIFT" : c.completed.length ? `CONTRACT · ${c.completed[0].text.toUpperCase()}` : `NEW IN LOGBOOK · ${AIRCRAFT[lb.added[lb.added.length - 1]].name.toUpperCase()}`, at: performance.now() });
+    if (c.completed.length || lb.added.length) setMedalToast({ text: c.bonus ? t("ALL CONTRACTS DONE · PIP'S GIFT") : c.completed.length ? `${t("CONTRACT")} · ${t(c.completed[0].text).toUpperCase()}` : `${t("NEW IN LOGBOOK")} · ${AIRCRAFT[lb.added[lb.added.length - 1]].name.toUpperCase()}`, at: performance.now() });
     const gain = xpForScore(hud.score) + c.xp, next = { ...profile, xp: profile.xp + gain };
     saveWorkshop(earn(workshop, gain));   // credits for the workshop come with the XP
     setProfile(next); writeStore("strait-pilot", JSON.stringify(next));
@@ -182,9 +219,9 @@ export function App() {
     setDailyRecord(next); writeStore("strait-daily", JSON.stringify(next)); setDailyResult(next); setDailyRun(null);
   }, [hud.phase]);   // eslint-disable-line react-hooks/exhaustive-deps -- once per run end
   useEffect(() => {
-    if (hud.phase !== "over" && hud.phase !== "won") return;
+    if (hud.lesson || (hud.phase !== "over" && hud.phase !== "won")) return;
     setBest((current) => { const next = Math.max(current, hud.score); writeStore("strait-best", next); return next; });
-  }, [hud.phase, hud.score]);
+  }, [hud.phase, hud.score, hud.lesson]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -194,7 +231,7 @@ export function App() {
       if (paused) return;
       if (key === "v") toggleView();
       if (key === "m") setSoundEnabled((value) => !value);
-      if (key === "enter" && hud.phase !== "playing") begin();
+      if (key === "enter" && hud.phase !== "playing" && !film) { if (hud.lesson) quit(); else begin(); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -211,8 +248,8 @@ export function App() {
       <UpdateToast hidden={hud.phase === "playing"} />
       {hud.phase === "playing" && <MissionIntro intro={intro} />}
       {replaying && <div className="replay-badge" role="status"><span>● {t("REPLAY")}</span><button type="button" onClick={stopReplay}>{t("Skip")} ›</button></div>}
-      <PauseMenu open={paused} missionName={MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={() => (dailyRun ? flyDaily() : start(hud.aircraftId, hud.mission, null, workshop))} onQuit={quit} onPhoto={savePhoto} />
-      <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} />
+      <PauseMenu open={paused} missionName={hud.lesson ? t("Flight School") : MISSIONS[hud.mission]?.name} onResume={() => setPaused(false)} onRestart={again} onQuit={quit} onPhoto={savePhoto} />
+      <GameHud hud={hud} toast={toast} callout={callout} medalToast={medalToast} radio={radio} rival={rival?.on ? rival.score : 0} chase={chase} touch={touchUi ? touch : null} onToggleView={toggleView} onPause={() => setPaused(true)} />
       <GameOverlays
         hud={hud}
         best={best}
@@ -233,32 +270,30 @@ export function App() {
         touchUi={touchUi}
         aircraftId={flying}
         onAircraftChange={pickAircraft}
-        soundEnabled={soundEnabled}
-        onSoundChange={setSoundEnabled}
-        onReducedMotionChange={setReducedMotion}
-        quality={quality}
-        showFps={showFps}
-        onTabChange={(id) => setHangarView(id === "hangar")}
-        onShowFpsChange={setShowFps}
-        onQualityChange={setQuality}
+        settings={{ lang, onLangChange: changeLang, langs: LANGS, soundEnabled, onSoundChange: setSoundEnabled, reducedMotion, onReducedMotionChange: setReducedMotion, graphics, autoLevel, onGraphicsChange: setGraphics, saver, onSaverChange: setSaver,
+          showFps, onShowFpsChange: setShowFps, narration, onNarrationChange: setNarration, storyEnabled, onStoryChange: setStoryEnabled }}
+        onTabChange={setTab}
         daily={{ day: today, view: dailyView(dailyRecord, today), result: hud.phase === "over" ? dailyResult : null }}
-        reducedMotion={reducedMotion}
-        lang={lang}
-        onLangChange={changeLang}
-        langs={LANGS}
         onReplay={(hud.phase === "over" || hud.phase === "won") && canReplay() ? replay : null}
-        narration={narration}
-        onNarrationChange={setNarration}
         workshop={workshop}
         onBuyPart={buyPart}
         contracts={contractsToday}
         logCount={logbook.length}
         onOpenLogbook={() => setLogbookOpen(true)}
         onFlyDaily={flyDaily}
-        storyEnabled={storyEnabled}
-        onStoryChange={setStoryEnabled}
         onWatchStory={() => setFilm({ mission, then: "back" })}
         onStart={() => begin()}
+        onRetry={again}
+        onMenu={() => { setTab("fly"); quit(); }}
+        onShare={hud.score > 0 && !hud.lesson && !dailyResult && hud.score < 1e7 ? share : null}
+        difficulty={difficulty}
+        onDifficultyChange={setDifficulty}
+        allyOn={allyOn}
+        onAllyChange={setAllyOn}
+        trained={trained}
+        onTrain={train}
+        rival={rival}
+        onAcceptRival={acceptRival}
       />
     </main>
   );

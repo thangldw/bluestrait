@@ -23,15 +23,18 @@ export const MEDALS = [
   { id: "collector", name: "Scavenger", hint: "Take five pickups in one run", icon: "✚", test: (r) => r.pickups >= 5 },
   { id: "survivor", name: "Iron Wall", hint: "Reach wave 10 in Survival", icon: "▲", test: (r) => r.mission < 0 && r.wave >= 10 },
   { id: "three-stars", name: "Flawless", hint: "Win a mission with three stars", icon: "★", test: (r) => r.stars === 3 },
+  { id: "dodger", name: "Matador", hint: "Shake off three missiles with a late roll in one run", icon: "↻", test: (r) => r.dodges >= 3 },
+  { id: "decoyer", name: "Fireworks", hint: "Fool five missiles with flares in one run", icon: "✺", test: (r) => r.decoys >= 5 },
 ];
 
 // `types`: aircraft types shot down (for the logbook); `bombers`, `wins`, `threeStars`, `flights` feed the daily contracts.
-export const newRun = (mission = -1) => ({ mission, types: [], bombers: 0, wins: 0, threeStars: 0, flights: 1, kills: 0, aces: 0, ships: 0, boss: 0, streak: 0, maxStreak: 0, missileKills: 0, pickups: 0, wave: 0, hitThisWave: false, cleanWaves: 0, stars: 0 });
+export const newRun = (mission = -1) => ({ mission, types: [], bombers: 0, wins: 0, threeStars: 0, flights: 1, kills: 0, aces: 0, ships: 0, boss: 0, streak: 0, maxStreak: 0, missileKills: 0, pickups: 0, wave: 0, hitThisWave: false, cleanWaves: 0, stars: 0, dodges: 0, decoys: 0 });
 
 // Fold one batch of simulation events into the run. Returns the callout to show for a kill streak, if any.
 export function foldEvents(run, events) {
   let callout = "";
   for (const e of events) {
+    if (e.type === "kill" && e.byAlly) continue;   // Pip keeps their own tally
     if (e.type === "kill") {
       run.kills++; run.streak++; run.maxStreak = Math.max(run.maxStreak, run.streak);
       if (Number.isInteger(e.aircraft) && !run.types.includes(e.aircraft)) run.types.push(e.aircraft);
@@ -40,6 +43,8 @@ export function foldEvents(run, events) {
       callout = STREAK_CALLOUTS[run.streak] || callout;
     } else if (e.type === "hurt") { run.streak = 0; run.hitThisWave = true; }
     else if (e.type === "pickup") run.pickups++;
+    else if (e.type === "dodge") run.dodges++;
+    else if (e.type === "decoy") run.decoys++;
     else if (e.type === "wave") { run.wave = e.wave; run.hitThisWave = false; }
     else if (e.type === "clear" || e.type === "won") { if (!run.hitThisWave && run.wave > 0) run.cleanWaves++; if (e.type === "won") { run.stars = e.stars || 0; run.wins = 1; run.threeStars = run.stars === 3 ? 1 : 0; } }
   }

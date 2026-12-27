@@ -3,6 +3,7 @@ import test from "node:test";
 import { CFG } from "../src/game/config.js";
 import { AIRCRAFT } from "../src/game/aircraft.js";
 import { createGameState, startRun, stepGame, hostileCount } from "../src/game/model.js";
+import { DIFFICULTIES } from "../src/game/combat.js";
 
 const idle = { ix: 0, iy: 0, fire: false, boost: false, missile: false };
 const DT = 1 / 60;
@@ -114,9 +115,9 @@ test("clearing a wave repairs the hull, refills missiles and brings the next wav
   assert.equal(s.wave, 2); assert.equal(s.player.missiles, CFG.missiles); assert.ok(s.player.hull >= 40 + CFG.waveRepair - 15);
 });
 
-test("at most one enemy attacks at a time", () => {
+test("no more enemies attack at once than the difficulty allows", () => {
   const s = startRun(createGameState(5)); s.wave = 6; s.pause = 0.001;
-  run(s, idle, 20, () => { s.player.hull = 100; assert.ok(s.enemies.filter((e) => e.alive && e.mode === "attack").length <= CFG.maxAttackers); });
+  run(s, idle, 20, () => { s.player.hull = 100; assert.ok(s.enemies.filter((e) => e.alive && e.mode === "attack").length <= DIFFICULTIES.pilot.attackers); });
 });
 
 test("hostile shots that connect wear the hull down, mark where they came from, and end the run", () => {

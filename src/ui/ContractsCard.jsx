@@ -1,5 +1,6 @@
 import { ALL_DONE_XP, CONTRACT_XP, contractsFor } from "../game/contracts.js";
 import { t } from "../i18n.js";
+import { Icon } from "./Icon.jsx";
 
 // Today's three contracts on the title: progress bars that fill across runs, and Pip's gift when all three are done.
 export function ContractsCard({ day, record, logCount, logTotal, onOpenLogbook }) {
@@ -8,7 +9,7 @@ export function ContractsCard({ day, record, logCount, logTotal, onOpenLogbook }
     <section className={`contracts ${done === 3 ? "all-done" : ""}`} aria-label="Today's contracts">
       <header>
         <small>{t("TODAY'S CONTRACTS · +{xp} XP EACH", { xp: CONTRACT_XP })}</small>
-        <span className="contracts-gift" title={`All three: +${ALL_DONE_XP} XP bonus`}>{done === 3 ? t("🎁 Pip's gift collected") : `🎁 ${done}/3`}</span>
+        <span className="contracts-gift" title={`All three: +${ALL_DONE_XP} XP bonus`}><Icon name="gift" size={15} /> {done === 3 ? t("Pip's gift collected") : `${done}/3`}</span>
       </header>
       <ul>
         {list.map((c) => {
@@ -23,7 +24,7 @@ export function ContractsCard({ day, record, logCount, logTotal, onOpenLogbook }
           );
         })}
       </ul>
-      <button type="button" className="logbook-open" onClick={onOpenLogbook}>{t("📖 Logbook · {n}/{total} aircraft", { n: logCount, total: logTotal })}</button>
+      <button type="button" className="logbook-open" onClick={onOpenLogbook}><Icon name="book" size={16} /> {t("Logbook · {n}/{total} aircraft", { n: logCount, total: logTotal })}</button>
     </section>
   );
 }

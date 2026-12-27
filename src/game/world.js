@@ -1,117 +1,21 @@
 import * as THREE from "three";
 import { CFG } from "./config.js";
-import { AIRCRAFT, fullOutline, mirrorOutline } from "./aircraft.js";
+import { AIRCRAFT, fullOutline } from "./aircraft.js";
+import { buildAircraftGroup, buildMissileMesh, shapeOf } from "./airframe.js";
+import { MAX_THREATS } from "./combat.js";
+import { QUALITY } from "./quality.js";
 import { MAX_BULLETS, MAX_MISSILES } from "./model.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 
 import { hash2, LONDON, terrainHeight, TERRAIN_PEAK, theatre as currentTheatre, thamesZ } from "./terrain.js";
-export { terrainHeight, TERRAIN_PEAK };
+export { terrainHeight, TERRAIN_PEAK, buildAircraftGroup };
 
-// ---------- aircraft meshes ----------
-const shapeOf = (pts) => new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
+// ---------- ships ----------
 const slab = (pts, th, bevel) => new THREE.ExtrudeGeometry(shapeOf(pts), { depth: th, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, th / 2, 0);
-// A rounded fuselage lofted through elliptical rings whose half-width follows the plan-view outline (nose at -z).
-// `depth` sets how tall the rings are relative to their width; the top is a little fuller than the belly.
-function loftBody(outline, depth = 0.8, rings = 28, sides = 18) {
-  const zs = outline.map((p) => p[1]), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  const widthAt = (z) => { let w = 0; for (let i = 0; i < outline.length - 1; i++) { const [xa, za] = outline[i], [xb, zb] = outline[i + 1]; if ((z - za) * (z - zb) <= 0 && za !== zb) w = Math.max(w, xa + ((xb - xa) * (z - za)) / (zb - za)); } return w; };
-  const pos = [], idx = [];
-  for (let r = 0; r <= rings; r++) {
-    const k = r / rings, z = z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(k * Math.PI)), w = Math.max(0.02, widthAt(z));
-    for (let s = 0; s < sides; s++) { const a = (s / sides) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); pos.push(c * w, sn * w * depth * (sn > 0 ? 1.08 : 0.88) + 0.12, z); }
-  }
-  for (let r = 0; r < rings; r++) for (let s = 0; s < sides; s++) { const a = r * sides + s, b = r * sides + ((s + 1) % sides), c2 = a + sides, d = b + sides; idx.push(a, c2, b, b, c2, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
 // Let a built group cast and receive shadow-map shadows (opaque meshes only).
 const shadowy = (g) => { g.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material.blending !== THREE.AdditiveBlending) o.castShadow = o.receiveShadow = true; }); return g; };
-const HOSTILE_HULL = [[0.17, 0.1, 0.1], [0.15, 0.13, 0.1], [0.2, 0.08, 0.09], [0.13, 0.12, 0.15]];
-// National markings, painted on top and under each wing. Simplified: no swastikas or unit codes.
-const MARKING_OF = { 0: "usa", 1: "redstar", 2: "redstar", 3: "rok", 4: "usa", 5: "usa", 6: "japan", 7: "japan", 8: "raf", 9: "raf", 10: "cross", 11: "cross", 12: "cross", 13: "cross",
-  14: "vpaf", 15: "usa", 16: "usa", 17: "usa", 18: "redstar", 19: "japan", 20: "usa", 21: "usa", 22: "usa", 23: "japan", 24: "usa", 25: "cross", 30: "cross" };
-const disc = (r) => { const sh = new THREE.Shape(); sh.absarc(0, 0, r, 0, Math.PI * 2, false); return sh; };
-const star = (r) => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.42 : r; i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } return sh; };
-const cross = (r, w) => { const sh = new THREE.Shape(); const q = [[-w, -r], [w, -r], [w, -w], [r, -w], [r, w], [w, w], [w, r], [-w, r], [-w, w], [-r, w], [-r, -w], [-w, -w]]; sh.moveTo(...q[0]); q.slice(1).forEach((p) => sh.lineTo(...p)); return sh; };
-// layers drawn bottom to top: [shape, linear colour]
-function markingLayers(kind, r) {
-  const W = [0.85, 0.85, 0.82], R = [0.6, 0.03, 0.03], B = [0.03, 0.06, 0.3], Y = [0.95, 0.75, 0.05], K = [0.02, 0.02, 0.02];
-  switch (kind) {
-    case "usa": return [[disc(r), B], [star(r * 0.95), W]];
-    case "raf": return [[disc(r), B], [disc(r * 0.66), W], [disc(r * 0.34), R]];
-    case "japan": return [[disc(r), W], [disc(r * 0.86), R]];
-    case "cross": return [[cross(r, r * 0.42), W], [cross(r * 0.82, r * 0.24), K]];
-    case "redstar": return [[star(r * 1.05), W], [star(r * 0.9), R]];
-    case "vpaf": return [[disc(r), Y], [disc(r * 0.82), R], [star(r * 0.72), Y]];
-    case "rok": return [[disc(r), W], [disc(r * 0.7), B], [new THREE.Shape().absarc(0, 0, r * 0.7, 0, Math.PI, false), R]];
-    default: return [];
-  }
-}
-function addMarkings(g, aircraft) {
-  const layers = markingLayers(MARKING_OF[aircraft.id], 1), wing = aircraft.wing;
-  if (!layers.length) return;
-  const maxX = Math.max(...wing.map((p) => p[0])), zs = wing.map((p) => p[1]), cz = zs.reduce((a, b) => a + b, 0) / zs.length;
-  const r = Math.min(0.62, (Math.max(...zs) - Math.min(...zs)) * 0.32, maxX * 0.18), x = maxX * 0.62;
-  for (const side of [1, -1]) for (const up of [1, -1]) layers.forEach(([shape, col], k) => {
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 16).rotateX(up > 0 ? -Math.PI / 2 : Math.PI / 2).scale(r, 1, r), new THREE.MeshStandardMaterial({ color: lin(...col), roughness: 0.6, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1 - k }));
-    m.position.set(x * side, up * (0.072 + k * 0.004), cz); g.add(m);
-  });
-}
-
-// Nose points down -z. `glow` is an optional texture for engine light; without it (tests, no DOM) the airframe is still complete.
-export function buildAircraftGroup(aircraft, { hostile = false, glow = null } = {}) {
-  const g = new THREE.Group(); g.name = `aircraft-${aircraft.id}`;
-  // modern hostiles are painted dark; 1940s aircraft keep their own colours and are told apart by the red rim
-  const c = hostile && !aircraft.era ? HOSTILE_HULL[aircraft.id % 4] : aircraft.color;
-  // physically based paint: lit by the sun and by the sky's environment map (scene.environment), so it picks up reflections
-  const skin = new THREE.MeshStandardMaterial({ color: lin(c[0], c[1], c[2]), metalness: aircraft.era === "ww2" ? 0.25 : 0.45, roughness: aircraft.era === "ww2" ? 0.62 : 0.4 });
-  const skin2 = new THREE.MeshStandardMaterial({ color: lin(c[0] * 0.78, c[1] * 0.78, c[2] * 0.8), metalness: 0.35, roughness: 0.5 });
-  const canopy = new THREE.MeshStandardMaterial({ color: lin(0.2, 0.14, 0.05), metalness: 0.9, roughness: 0.08 });
-  const dark = new THREE.MeshStandardMaterial({ color: lin(0.05, 0.05, 0.06), metalness: 0.3, roughness: 0.7 });
-  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-  add(loftBody(aircraft.body, aircraft.era === "ww2" ? 0.95 : 0.75), skin);
-  for (const s of [1, -1]) {
-    add(slab(s > 0 ? aircraft.wing : mirrorOutline(aircraft.wing), 0.13, 0.04), skin2);
-    add(slab(s > 0 ? aircraft.stab : mirrorOutline(aircraft.stab), 0.1, 0.03), skin2);
-    add(new THREE.ExtrudeGeometry(shapeOf(aircraft.fin), { depth: 0.09, bevelEnabled: false }).translate(0, 0, -0.045).rotateY(-Math.PI / 2).rotateZ(-aircraft.cant * s).translate(aircraft.finX * s, 0.2, 0), skin);
-  }
-  // canopy: a glossy bubble with a dark frame (bow and spine)
-  const cz = aircraft.era === "ww2" ? -0.6 : -2.5, cy = aircraft.era === "ww2" ? 0.62 : 0.66;
-  add(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.38, 0.42, 1.05).translate(0, cy, cz), canopy);
-  add(new THREE.TorusGeometry(0.39, 0.035, 6, 20, Math.PI).scale(1, 1.08, 1).translate(0, cy, cz - 0.25), dark);
-  add(new THREE.BoxGeometry(0.05, 0.05, 1.9).translate(0, cy + 0.42, cz + 0.05), dark);
-  for (const [x, z, r] of aircraft.nozzles) {
-    add(new THREE.CylinderGeometry(r, r * 0.85, 0.7, 12).rotateX(Math.PI / 2).translate(x, 0.12, z), dark);
-    if (glow) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: hostile ? lin(2.6, 0.7, 0.3) : lin(0.9, 1.5, 2.6), blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(x, 0.1, z + 0.5); f.scale.setScalar(1.1); g.add(f); }
-  }
-  // ailerons: a hinged strip on each wing's trailing edge, swung by roll rate in the render loop
-  g.userData.flaps = [];
-  for (const s of [1, -1]) {
-    const w = aircraft.wing, xs = w.map((q) => q[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
-    const zt = Math.max(...w.filter((q) => q[0] > x0 + (x1 - x0) * 0.4).map((q) => q[1]));   // trailing edge toward the tip
-    const len = (x1 - x0) * 0.5, hinge = new THREE.Group(); hinge.position.set(s * (x0 + (x1 - x0) * 0.68), 0.02, zt - 0.05);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.42).translate(0, 0, 0.21), skin2); m.castShadow = true; hinge.add(m);
-    g.add(hinge); g.userData.flaps.push({ hinge, side: s });
-  }
-  // propellers: a spinner and two blades that spin, plus a faint disc for the blur
-  g.userData.props = [];
-  for (const [x, z, r] of aircraft.props || []) {
-    add(new THREE.ConeGeometry(0.32, 0.8, 10).rotateX(-Math.PI / 2).translate(x, 0.1, z), dark);
-    const hub = new THREE.Group(); hub.position.set(x, 0.1, z - 0.15);
-    hub.add(new THREE.Mesh(new THREE.BoxGeometry(r * 2, 0.16, 0.05), dark), new THREE.Mesh(new THREE.BoxGeometry(0.16, r * 2, 0.05), dark));
-    hub.add(new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: lin(0.1, 0.1, 0.1), transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })));
-    g.add(hub); g.userData.props.push(hub);
-  }
-  // flat coloured underglow so friend and foe read at a glance
-  const rim = new THREE.Mesh(new THREE.ShapeGeometry([shapeOf(fullOutline(aircraft.body)), shapeOf(aircraft.wing), shapeOf(mirrorOutline(aircraft.wing)), shapeOf(aircraft.stab), shapeOf(mirrorOutline(aircraft.stab))]).rotateX(Math.PI / 2).scale(1.16, 1, 1.1),
-    new THREE.MeshBasicMaterial({ color: hostile ? lin(1.9, 0.25, 0.3) : lin(0.2, 1.3, 1.8), transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  rim.position.y = -0.5; g.add(rim);
-  addMarkings(g, aircraft);
-  g.userData.paint = { skin, skin2, base: c };
-  g.rotation.order = "YXZ"; g.scale.setScalar(1.5);
-  return g;
-}
 // A low-poly hostile patrol ship, bow toward -z, waterline at y = 0.
 export function buildShipGroup() {
   const g = new THREE.Group(); g.name = "ship";
@@ -189,7 +93,7 @@ const TIMES = {
   day: { sun: [-0.4472, 0.4969, -0.7354], haze: [0.36, 0.52, 0.76], zenith: [0.05, 0.17, 0.46], sunCol: [1.35, 1.28, 1.16], amb: [0.82, 0.9, 1.12], hemiSky: [0.6, 0.76, 1], hemiGround: [0.1, 0.22, 0.32], hemi: 1, light: 2.2, shadow: 1, exposure: 1 },
   dawn: { sun: [0.85, 0.16, -0.5], haze: [0.62, 0.52, 0.55], zenith: [0.12, 0.2, 0.42], sunCol: [1.5, 0.95, 0.55], amb: [0.7, 0.72, 0.95], hemiSky: [0.55, 0.55, 0.75], hemiGround: [0.12, 0.12, 0.18], hemi: 0.8, light: 2, shadow: 0.7, exposure: 1 },
   dusk: { sun: [-0.85, 0.12, 0.5], haze: [0.5, 0.32, 0.27], zenith: [0.07, 0.08, 0.24], sunCol: [1.45, 0.7, 0.35], amb: [0.5, 0.48, 0.72], hemiSky: [0.5, 0.4, 0.55], hemiGround: [0.1, 0.08, 0.12], hemi: 0.7, light: 1.8, shadow: 0.6, exposure: 1 },
-  night: { sun: [0.3, 0.55, -0.6], haze: [0.012, 0.018, 0.04], zenith: [0.002, 0.004, 0.016], sunCol: [0.07, 0.09, 0.15], amb: [0.035, 0.045, 0.09], hemiSky: [0.06, 0.08, 0.16], hemiGround: [0.01, 0.015, 0.03], hemi: 0.45, light: 0.35, shadow: 0.15, exposure: 1, night: true },
+  night: { sun: [0.3, 0.55, -0.6], haze: [0.012, 0.018, 0.04], zenith: [0.002, 0.004, 0.016], sunCol: [0.07, 0.09, 0.15], amb: [0.035, 0.045, 0.09], hemiSky: [0.06, 0.08, 0.16], hemiGround: [0.01, 0.015, 0.03], hemi: 0.9, light: 0.8, shadow: 0.15, exposure: 1, night: true },
 };
 const THEATRE_STYLE = {
   strait: {},
@@ -206,9 +110,7 @@ const THEATRE_STYLE = {
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // Quality presets: render resolution cap, shadow maps, cloud puffs per cloud, trees.
-  const QUALITY = { low: { dpr: 1, shadow: 0, puffs: 4, trees: false }, medium: { dpr: 1.5, shadow: 0, puffs: 7, trees: true }, high: { dpr: 2, shadow: 1024, puffs: 7, trees: true }, ultra: { dpr: 2, shadow: 2048, puffs: 12, trees: true } };
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   let quality = QUALITY.high;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the final pass does its own tone map and gamma
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(74, 1, 0.6, 16000);
@@ -236,19 +138,22 @@ export function createWorld(canvas) {
   // city lights and searchlights come on at dusk and at night
   const showNight = () => { const on = builtTime === "night" || builtTime === "dusk"; for (const g of Object.values(landmarks)) g.traverse((o) => { if (o.userData.night) o.visible = on; }); };
 
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: U,
-    vertexShader: "varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U,
+    vertexShader: "varying vec3 vD;void main(){vD=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}",
     fragmentShader: NOISE + `varying vec3 vD;
       void main(){ vec3 d=normalize(vD); float h=d.y, m=dot(d,SUN);
         vec3 c=skyCol(d)+uSunCol*(2.2*smoothstep(.9993,.9998,m)+.6*pow(max(m,0.),400.))*(1.-.7*uNight);
         // night: stars, and over the polar ice an aurora
         vec2 sc=floor(d.xz/(abs(d.y)+.35)*260.); c+=vec3(.9,.95,1.)*step(.9975,h21(sc))*uNight*smoothstep(.0,.25,h)*(.5+.5*sin(uTime*2.+h21(sc+3.)*40.));
         float ab=sin(d.x*6.+fbm(d.xz*3.+uTime*.03)*5.)*.5+.5; c+=vec3(.15,1.,.55)*uAurora*uNight*smoothstep(.12,.35,h)*smoothstep(.75,.2,h)*pow(ab,6.)*fbm(vec2(d.x*20.,uTime*.1))*1.6;
+        #ifndef LITE
         vec2 cp=d.xz/(max(h,0.)+.16)*1.1; float ci=fbm(cp*1.4+vec2(uTime*.004,0.))+.4*fbm(cp*4.);
         c=mix(c,vec3(.9,.92,.96),smoothstep(.66,1.05,ci)*.3*smoothstep(.02,.3,h));
+        #endif
         if(h<0.) c=skyCol(d);
         gl_FragColor=vec4(c,1.); }` }));
-  sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  sky.renderOrder = 10;   // after everything solid, at the far plane: only the pixels still empty are shaded
+  sky.frustumCulled = false; scene.add(sky);
   // environment map for the PBR aircraft: the same sky, prefiltered for rough and glossy reflections
   try {
     const envScene = new THREE.Scene(), envSky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), sky.material); envScene.add(envSky);
@@ -261,7 +166,8 @@ export function createWorld(canvas) {
   const heights = new Float32Array(MAP_RES * MAP_RES);
   const depthTex = new THREE.DataTexture(heights, MAP_RES, MAP_RES, THREE.RedFormat, THREE.FloatType);
   depthTex.minFilter = depthTex.magFilter = THREE.LinearFilter; U.uDepth.value = depthTex;
-  const landGeo = new THREE.PlaneGeometry(MAP_HALF * 2, MAP_HALF * 2, MAP_RES - 1, MAP_RES - 1).rotateX(-Math.PI / 2);
+  const landPos = new THREE.BufferAttribute(new Float32Array(MAP_RES * MAP_RES * 3), 3), landNormal = new THREE.BufferAttribute(new Float32Array(MAP_RES * MAP_RES * 3), 3), cellSize = MAP_HALF * 2 / (MAP_RES - 1);
+  for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) landPos.setXYZ(j * MAP_RES + i, i * cellSize - MAP_HALF, 0, j * cellSize - MAP_HALF);
   let builtTheatre = null;
   const landmarks = {};   // theatre id -> group of buildings, masts and friendly ships
   function buildTheatre(id) {
@@ -269,18 +175,26 @@ export function createWorld(canvas) {
     if (!landmarks[id]) buildLandmarks(id);
     for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) heights[j * MAP_RES + i] = terrainHeight((i / (MAP_RES - 1) * 2 - 1) * MAP_HALF, (j / (MAP_RES - 1) * 2 - 1) * MAP_HALF);
     depthTex.needsUpdate = true;
-    const pos = landGeo.attributes.position; for (let k = 0; k < pos.count; k++) pos.setY(k, Math.max(-8, heights[k]));
-    pos.needsUpdate = true; landGeo.computeVertexNormals();
+    const H = (i, j) => Math.max(-8, heights[Math.min(MAP_RES - 1, Math.max(0, j)) * MAP_RES + Math.min(MAP_RES - 1, Math.max(0, i))]);
+    for (let j = 0; j < MAP_RES; j++) for (let i = 0; i < MAP_RES; i++) {
+      const k = j * MAP_RES + i, nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1), l = Math.hypot(nx, 2 * cellSize, nz);
+      landPos.array[k * 3 + 1] = H(i, j); landNormal.array[k * 3] = nx / l; landNormal.array[k * 3 + 1] = 2 * cellSize / l; landNormal.array[k * 3 + 2] = nz / l;
+    }
+    landPos.needsUpdate = landNormal.needsUpdate = true; fitTiles();
     for (const [key, grp] of Object.entries(landmarks)) grp.visible = key === id;
   }
-  const land = new THREE.Mesh(landGeo, new THREE.ShaderMaterial({ uniforms: U,
+  const landMat = new THREE.ShaderMaterial({ uniforms: U,
     vertexShader: "varying vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
     fragmentShader: NOISE + `uniform vec3 uSand,uGrass,uForest,uRock,uHedge; uniform float uField,uWoods,uSnow,uSnowLine; varying vec3 vW,vN;
       float bumpH(vec2 p){ return vn(p*.21)+.45*vn(p*.63)+.2*vn(p*1.9); }
       void main(){ vec3 n=normalize(vN); float h=vW.y, tex=vn(vW.xz*.13)*.5+vn(vW.xz*.4)*.5, fine=vn(vW.xz*1.7)*.5+vn(vW.xz*4.1)*.5, slope=1.-n.y;
         // finer relief than the mesh: bump the normal with small-scale noise, fading out with distance
         float dist=length(cameraPosition-vW), bl=smoothstep(1800.,150.,dist)*(.5+smoothstep(1.,8.,h)), b0=bumpH(vW.xz);
+        #ifdef LITE
+        vec3 ln=n;
+        #else
         vec3 ln=normalize(n+vec3(b0-bumpH(vW.xz+vec2(.8,0.)),0.,b0-bumpH(vW.xz+vec2(0.,.8)))*.9*bl);
+        #endif
         // one shading model for every theatre, driven by THEATRE_STYLE: shore -> grass or fields -> woods -> rock, then snow
         vec3 c=mix(uSand,uGrass,smoothstep(1.2,4.,h+tex*2.));
         if(uField>0.){
@@ -294,11 +208,41 @@ export function createWorld(canvas) {
         c=mix(c,uRock*(.85+.2*fine),max(smoothstep(30.,44.,h+tex*6.),smoothstep(.3,.55,slope)*smoothstep(3.,9.,h)));
         c*=.9+.2*fine;
         c=mix(c,vec3(.9,.93,.97)*(.92+.1*fine),max(uSnow*smoothstep(.6,.3,slope),smoothstep(uSnowLine,uSnowLine+8.,h+tex*6.)));
+        #ifdef LITE
+        float cloud=0.;
+        #else
         float cloud=smoothstep(.56,.74,fbm(vW.xz*.0011+vec2(uTime*.006,uTime*.002)));   // drifting cloud shadows
+        #endif
         float sun=max(dot(ln,SUN),0.)*(1.-.55*cloud), ao=.78+.22*smoothstep(-.3,.3,b0-1.);
         c*=((.3+.1*ln.y)*uAmb+sun*uSunCol)*ao*(.88+.24*tex)*1.05;
-        gl_FragColor=vec4(fogged(c,vW),1.); }` }));
-  land.frustumCulled = false; scene.add(land);
+        gl_FragColor=vec4(fogged(c,vW),1.); }` });
+  // The land is cut into tiles that share one set of vertices: tiles out of view, or wholly under the sea, are not drawn.
+  const TILES = 12, landTiles = [], edge = (t) => Math.min(MAP_RES - 1, Math.round(t * (MAP_RES - 1) / TILES / 4) * 4);
+  for (let k = 0; k < TILES * TILES; k++) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", landPos); geo.setAttribute("normal", landNormal); geo.boundingSphere = new THREE.Sphere();
+    const m = new THREE.Mesh(geo, landMat), i0 = edge(k % TILES), j0 = edge(Math.floor(k / TILES));
+    m.userData = { i0, j0, i1: k % TILES === TILES - 1 ? MAP_RES - 1 : edge(k % TILES + 1), j1: k >= TILES * (TILES - 1) ? MAP_RES - 1 : edge(Math.floor(k / TILES) + 1) }; landTiles.push(m); scene.add(m);
+  }
+  let landStep = 0;
+  function meshTiles(step) {   // draw every `step`-th sample
+    if (step === landStep) return; landStep = step;
+    const stops = (a, b) => { const out = []; for (let i = a; i < b; i += step) out.push(i); out.push(b); return out; };
+    for (const m of landTiles) {
+      const { i0, j0, i1, j1 } = m.userData, xs = stops(i0, i1), zs = stops(j0, j1), idx = [];
+      for (let b = 1; b < zs.length; b++) for (let a = 1; a < xs.length; a++) { const p = zs[b - 1] * MAP_RES + xs[a - 1], q = zs[b - 1] * MAP_RES + xs[a], r = zs[b] * MAP_RES + xs[a - 1], s = zs[b] * MAP_RES + xs[a]; idx.push(p, r, q, r, s, q); }
+      if (m.geometry.index) { m.geometry.dispose(); } m.geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+    }
+  }
+  function fitTiles() {
+    for (const m of landTiles) {
+      const { i0, j0, i1, j1 } = m.userData; let lo = Infinity, hi = -Infinity;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = landPos.array[(j * MAP_RES + i) * 3 + 1]; if (h < lo) lo = h; if (h > hi) hi = h; }
+      const w = (i1 - i0) * cellSize / 2, d = (j1 - j0) * cellSize / 2;
+      m.visible = hi > -3.5;   // the deepest wave trough is about 2 down
+      m.geometry.boundingSphere.center.set(i0 * cellSize - MAP_HALF + w, (lo + hi) / 2, j0 * cellSize - MAP_HALF + d); m.geometry.boundingSphere.radius = Math.hypot(w, d, (hi - lo) / 2);
+    }
+  }
+  meshTiles(quality.land);
   // The sea is a radial grid that follows the camera: fine rings close by (for a real rolling swell), coarse ones out to 13 km.
   const seaGeo = (() => {
     const RINGS = 90, SEG = 96, pos = [0, 0, 0], idx = [];
@@ -319,14 +263,26 @@ export function createWorld(canvas) {
       void main(){ float dist=length(cameraPosition-vW), lod=smoothstep(4200.,500.,dist), t=uTime; vec2 uv=vW.xz/${(MAP_HALF * 2).toFixed(1)}+.5;
         float bed=(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)?-60.:texture2D(uDepth,uv).r, depth=clamp(-bed/18.,0.,1.);
         vec3 V=normalize(cameraPosition-vW); vec2 q=vW.xz*.035;
+        #ifdef LITE
+        // two noise lookups instead of eight
+        float a=vn(q+vec2(t*.6,t*.3))*1.5, b=vn(q*1.7+vec2(5.2-t*.4,1.3+t*.5))*1.5, r1=.5, r3=.5;
+        vec3 wn=normalize(vec3((a-.75)*.2*lod,1.,(b-.75)*.2*lod));
+        #else
         float a=vn(q+vec2(t*.6,t*.3))+.5*vn(q*2.3-vec2(t*.5,t*.8)), b=vn(q+vec2(5.2-t*.4,1.3+t*.5))+.5*vn(q*2.3+vec2(t*.7,3.1));
-        vec3 wn=normalize(vec3((a-.75)*.26*lod,1.,(b-.75)*.26*lod));
+        // finer ripples close by break the sun into glitter instead of blobs
+        float near=smoothstep(1500.,80.,dist), r1=vn(q*7.+vec2(t*1.1,-t*.7)), r2=vn(q*7.+vec2(9.-t*.9,4.+t)), r3=vn(q*19.+t*1.6), r4=vn(q*19.+vec2(3.1,8.)-t*1.4);
+        vec3 wn=normalize(vec3((a-.75)*.2*lod+((r1-.5)*.34+(r3-.5)*.3)*near,1.,(b-.75)*.2*lod+((r2-.5)*.34+(r4-.5)*.3)*near));
+        #endif
         vec3 L=(uSunCol*.7+uAmb*.4)/1.31;   // 1 by day, dim at dusk and night
         vec3 c=mix(uShallow,uDeep,pow(depth,.5))*(.9+.15*a)*L;
         c=mix(c,skyCol(reflect(-V,wn))*.85,(.02+.98*pow(1.-max(dot(wn,V),0.),5.))*.65);
-        c=mix(c,vec3(.85,.9,.92)*L,smoothstep(1.4,1.56,a+.3*vn(q*5.+t))*lod*.14*depth);   // whitecaps on open water
-        c+=uSunCol*2.*pow(max(dot(reflect(-V,wn),SUN),0.),260.)*.8;
-        float surf=smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
+        c=mix(c,vec3(.85,.9,.92)*L,smoothstep(1.42,1.6,a+.2*r1+.16*r3)*lod*.2*depth);   // whitecaps on open water
+        #ifdef LITE
+        c+=uSunCol*pow(max(dot(reflect(-V,wn),SUN),0.),60.)*.28;   // a soft sheen: glitter needs the fine ripples
+        #else
+        c+=uSunCol*2.*(pow(max(dot(reflect(-V,wn),SUN),0.),380.)*.55+pow(max(dot(reflect(-V,wn),SUN),0.),40.)*.05);
+        #endif
+        float surf=bed<-4.5?0.:smoothstep(4.5,0.,-bed)*(.5+.5*sin(bed*1.6-t*2.5+vn(vW.xz*.06)*6.));
         c=mix(c,vec3(.7,.8,.82)*L,clamp(surf,0.,1.)*.75);
         gl_FragColor=vec4(fogged(c,vW),1.); }` }));
   sea.frustumCulled = false; scene.add(sea);
@@ -466,7 +422,7 @@ export function createWorld(canvas) {
   cloudGeo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); cloudGeo.instanceCount = NC * 7;
   { const cp = new Float32Array(NC * PUFFS * 4);
     for (let i = 0; i < NC; i++) {
-      const a = hash2(i, 1) * 6.283, r = 300 + hash2(i, 2) * 3200, x = Math.cos(a) * r, y = 240 + hash2(i, 3) * 300, z = Math.sin(a) * r, size = 110 + hash2(i, 4) * 150;
+      const a = hash2(i, 1) * 6.283, r = 300 + hash2(i, 2) * 3200, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 240 + hash2(i, 3) * 300 + (Math.hypot(x, z - 520) < 900 ? 240 : 0) /* a clear sky where every run starts */, size = 110 + hash2(i, 4) * 150;
       cloudCenters.push({ x, y: y + size * 0.15, z, r: size * 0.85 });
       for (let k = 0; k < PUFFS; k++) {
         const u = hash2(i, 20 + k) * 6.283, d = k ? size * (0.35 + 0.5 * hash2(i, 40 + k)) * (k >= 7 ? 0.7 : 1) : 0, lift = k ? size * (k >= 7 ? 0.45 : 0.25) * hash2(i, 60 + k) : 0;
@@ -487,7 +443,7 @@ export function createWorld(canvas) {
         // bright on the sun side and the top, blue-grey underneath, a silver edge toward the sun
         float lit=clamp(.55+.45*dot(vU,vSun)+.35*vU.y+(n-.75)*.6,0.,1.);
         vec3 c=mix(HAZE*.7+uAmb*.12,uSunCol*.6+HAZE*.35,lit)+uSunCol*pow(max(dot(vU,vSun),0.),3.)*smoothstep(.5,.95,length(vU))*.15;
-        gl_FragColor=vec4(hazed(c,vD),a*.8*smoothstep(20.,vS*1.4,vD)*exp(-vD*.0002)); }` }));
+        gl_FragColor=vec4(hazed(c,vD),a*.8*smoothstep(vS*.35,vS*2.2,vD)*exp(-vD*.0002)); }` }));
   clouds.frustumCulled = false; clouds.renderOrder = 3; scene.add(clouds);
 
   const glow = (() => {
@@ -497,7 +453,20 @@ export function createWorld(canvas) {
     c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv);
   })();
   const additive = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
-  const playerMeshes = AIRCRAFT.map((a) => { const m = buildAircraftGroup(a, { glow }); m.visible = false; scene.add(m); return m; });
+  // the player's aircraft, each built the first time it is shown
+  const playerMeshes = []; let livery = null;
+  const playerMesh = (id) => { let m = playerMeshes[id]; if (!m) { m = playerMeshes[id] = buildAircraftGroup(AIRCRAFT[id], { glow }); m.visible = false; scene.add(m); paint(m); } return m; };
+  // null colours restore the aircraft's own
+  function paint(m) {
+    const { skin, skin2, base, look, camoK, bellyK } = m.userData.paint, own = !livery?.hull;
+    look.uCamoK.value = own ? camoK : 0; look.uBellyK.value = own ? bellyK : 0;
+    if (own) { skin.color.copy(lin(base[0], base[1], base[2])); skin2.color.copy(lin(base[0] * 0.78, base[1] * 0.78, base[2] * 0.8)); return; }
+    // livery colours are authored in sRGB, like their CSS swatches
+    skin.color.setRGB(livery.hull[0], livery.hull[1], livery.hull[2], THREE.SRGBColorSpace); skin2.color.setRGB(livery.trim[0], livery.trim[1], livery.trim[2], THREE.SRGBColorSpace);
+  }
+  // Pip flies the same type as the player; built the first time that type is flown
+  const allyMeshes = {}; let allyShown = null;
+  const allyMesh = (type) => { let m = allyMeshes[type]; if (!m) { m = allyMeshes[type] = buildAircraftGroup(AIRCRAFT[type], { glow }); m.visible = false; scene.add(m); m.userData.paint.skin2.color.copy(lin(0.9, 0.55, 0.06)); } return m; };
   const makeTrail = (n, col) => {
     const pos = new Float32Array(n * 3), c = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
     for (let i = 0; i < n; i++) { const k = Math.pow(1 - i / (n - 1), 2); c.set([col[0] * k, col[1] * k, col[2] * k], i * 3); }
@@ -556,9 +525,25 @@ export function createWorld(canvas) {
   const missileTrails = Array.from({ length: MAX_MISSILES }, () => makeTrail(18, [2.6, 1.8, 0.8]));
   const missileGlows = missileTrails.map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lin(4, 2.4, 0.8), ...additive })); s.scale.setScalar(5); s.visible = false; scene.add(s); return s; });
 
+  // hostile missiles: a real body, a hot motor and a long smoke trail
+  const threatMeshes = Array.from({ length: MAX_THREATS }, () => { const m = buildMissileMesh([0.5, 0.16, 0.12]); m.scale.setScalar(2.4); m.rotation.order = "YXZ"; m.visible = false; scene.add(m); return m; });
+  const threatGlows = threatMeshes.map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lin(6, 1.6, 0.6), ...additive })); s.scale.setScalar(9); s.visible = false; scene.add(s); return s; });
+  const threatTrails = threatMeshes.map(() => makeTrail(26, [3, 0.9, 0.5]));
+  // burning flares falling behind the player
+  const flareSprites = Array.from({ length: 12 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lin(7, 5, 2.4), ...additive })); s.visible = false; s.userData = { t: 9, v: new THREE.Vector3() }; scene.add(s); return s; });
+  let flareNext = 0;
+  const popFlares = (p) => { const rl = Math.hypot(p.fz, p.fx) || 1; for (let k = 0; k < 6; k++) { const s = flareSprites[flareNext]; flareNext = (flareNext + 1) % flareSprites.length; const side = (k % 2 ? 1 : -1) * (10 + k * 5);
+    s.position.set(p.x - p.fx * 5, p.y - 2, p.z - p.fz * 5); s.userData.t = -k * 0.09; s.userData.v.set(p.fx * p.speed * 0.86 + (-p.fz / rl) * side, -6 - k * 2, p.fz * p.speed * 0.86 + (p.fx / rl) * side); } };
+  const stepFlares = (dt) => { for (const s of flareSprites) { const u = s.userData; if (u.t > 2.2) { s.visible = false; continue; } u.t += dt; s.position.addScaledVector(u.v, dt); if (u.t < 0) continue; s.visible = true; u.v.y -= 16 * dt; u.v.multiplyScalar(1 - 0.5 * dt);
+    const k = 1 - u.t / 2.2; s.scale.setScalar(Math.min((3.4 + Math.random() * 2.6) * k + 0.6, s.position.distanceTo(camera.position) * 0.09)); if (emit(50, dt)) puff(s.position.x, s.position.y, s.position.z, jit(2), 1, jit(2), 1.8, 1, 2.6, 0.5, [0.8, 0.8, 0.82]); } };
+  // muzzle flash at the nose
+  const muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: lin(3.4, 2.2, 0.9), ...additive })); muzzle.visible = false; scene.add(muzzle); let muzzleT = 0;
+
   const bPos = new Float32Array(MAX_BULLETS * 6), bCol = new Float32Array(MAX_BULLETS * 6), bGeo = new THREE.BufferGeometry();
   bGeo.setAttribute("position", new THREE.BufferAttribute(bPos, 3)); bGeo.setAttribute("color", new THREE.BufferAttribute(bCol, 3));
-  for (const obj of [new THREE.LineSegments(bGeo, new THREE.LineBasicMaterial({ vertexColors: true, ...additive })), new THREE.Points(bGeo, new THREE.PointsMaterial({ map: glow, vertexColors: true, size: 7, ...additive }))]) { obj.frustumCulled = false; scene.add(obj); }
+  const tracerHeads = new THREE.PointsMaterial({ map: glow, vertexColors: true, size: 7, ...additive });
+  tracerHeads.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <logdepthbuf_vertex>", "gl_PointSize = min(gl_PointSize, scale * .055);\n#include <logdepthbuf_vertex>"); };   // rounds leaving the guns pass close to the camera
+  for (const obj of [new THREE.LineSegments(bGeo, new THREE.LineBasicMaterial({ vertexColors: true, ...additive })), new THREE.Points(bGeo, tracerHeads)]) { obj.frustumCulled = false; scene.add(obj); }
 
   const MAXP = 900, pP = new Float32Array(MAXP * 3), pV = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP), pMax = new Float32Array(MAXP), pBase = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute("position", new THREE.BufferAttribute(pP, 3)); pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
@@ -571,8 +556,22 @@ export function createWorld(canvas) {
   // shockwave rings: a flat additive ring that races outward from each big explosion
   const rings = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48), new THREE.MeshBasicMaterial({ color: lin(2.4, 1.6, 0.9), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return { m, t: 0, size: 1 }; });
   let ringNext = 0;
+  // fireballs: camera-facing quads whose noise burns away from yellow to soot
+  const ballGeo = new THREE.PlaneGeometry(2, 2), balls = Array.from({ length: 18 }, () => { const m = new THREE.Mesh(ballGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 1 }, uSeed: { value: 0 } },
+    vertexShader: "varying vec2 vU;void main(){vU=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `uniform float uT,uSeed;varying vec2 vU;
+      float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+      float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+      void main(){vec2 p=vU*2.2+uSeed;float f=n(p+vec2(0.,-uT*1.5))*.55+n(p*2.3-uT)*.3+n(p*5.)*.15,r=length(vU);
+        float d=smoothstep(1.,.15,r+(.5-f)*.9);d*=smoothstep(uT*1.05-.25,uT*1.05+.2,f+.25*(1.-r));
+        float heat=clamp(d*1.3-uT*1.5+f*.6,0.,1.);vec3 c=mix(vec3(.05,.045,.04),vec3(2.6,.55,.08),smoothstep(.05,.45,heat));c=mix(c,vec3(7.,4.2,1.7),smoothstep(.45,1.,heat));
+        gl_FragColor=vec4(c,d*smoothstep(1.,.7,uT)*smoothstep(1.,.8,r));}` })); m.visible = false; m.renderOrder = 5; m.userData = { t: 9, size: 1, life: 1, roll: 0, vy: 0 }; scene.add(m); return m; });
+  let ballNext = 0;
+  const fireball = (o, size) => { for (let k = 0; k < 4; k++) { const b = balls[ballNext]; ballNext = (ballNext + 1) % balls.length; const s = size * (k ? 0.12 : 0.2); b.position.set(o.x + (Math.random() - 0.5) * s * 1.6, o.y + (Math.random() - 0.5) * s, o.z + (Math.random() - 0.5) * s * 1.6);
+    Object.assign(b.userData, { t: -k * 0.07, size: s, life: 0.9 + Math.random() * 0.5, roll: Math.random() * 6.28, vy: 5 }); b.material.uniforms.uSeed.value = Math.random() * 50; } };
+  const stepBalls = (dt) => { for (const b of balls) { const u = b.userData; if (u.t >= u.life) { b.visible = false; continue; } u.t += dt; if (u.t < 0) continue; const k = Math.min(1, u.t / u.life); b.visible = true; b.position.y += u.vy * dt; b.scale.setScalar(u.size * (0.55 + 1.1 * Math.sqrt(k))); b.quaternion.copy(camera.quaternion); b.rotateZ(u.roll + k * 0.5); b.material.uniforms.uT.value = k; } };
   const stepRings = (dt) => { for (const r of rings) { if (!r.m.visible) continue; r.t += dt; const k = r.t / 0.7; if (k >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(2 + r.size * 0.9 * k); r.m.material.opacity = (1 - k) * 0.8; r.m.lookAt(camera.position); } };
-  const blast = (o, size) => { const rg = rings[ringNext]; ringNext = (ringNext + 1) % rings.length; rg.m.position.set(o.x, o.y, o.z); rg.t = 0; rg.size = size; rg.m.visible = true; const f = flashes[fNext]; fNext = (fNext + 1) % flashes.length; f.position.set(o.x, o.y, o.z); f.userData.t = 0; f.userData.size = size; f.visible = true; burst(o, 70, 95, 1.1, [5, 2.2, 0.6]); burst(o, 40, 40, 1.6, [2.5, 0.5, 1.6]); };
+  const blast = (o, size) => { fireball(o, size); const rg = rings[ringNext]; ringNext = (ringNext + 1) % rings.length; rg.m.position.set(o.x, o.y, o.z); rg.t = 0; rg.size = size; rg.m.visible = true; const f = flashes[fNext]; fNext = (fNext + 1) % flashes.length; f.position.set(o.x, o.y, o.z); f.userData.t = 0; f.userData.size = size; f.visible = true; burst(o, 70, 95, 1.1, [5, 2.2, 0.6]); burst(o, 40, 40, 1.6, [3, 0.9, 0.3]); };
 
   // ---------- smoke, wakes and vapour: normal-blended soft points that grow and fade ----------
   const MAXS = 1400, sP = new Float32Array(MAXS * 3), sV = new Float32Array(MAXS * 3), sLife = new Float32Array(MAXS), sMax = new Float32Array(MAXS), sSize0 = new Float32Array(MAXS), sGrow = new Float32Array(MAXS);
@@ -586,7 +585,7 @@ export function createWorld(canvas) {
   // one puff: position, velocity, life, start size, growth per second, alpha, colour
   const puff = (x, y, z, vx, vy, vz, life, size, grow, alpha, col) => { const i = sNext; sNext = (sNext + 1) % MAXS;
     sP.set([x, y, z], i * 3); sV.set([vx, vy, vz], i * 3); sLife[i] = sMax[i] = life; sSize0[i] = size; sGrow[i] = grow; sA0[i] = alpha; sCol.set(col, i * 3); };
-  const emit = (rate, dt) => Math.random() < rate * dt;
+  const emit = (rate, dt) => Math.random() < rate * dt * quality.fx;
   const jit = (k) => (Math.random() - 0.5) * k;
   // damage smoke: d 0..1 runs from thin pale wisps to a thick, dark, long-lived plume
   const dmgSmoke = (x, y, z, d, dt) => {
@@ -601,33 +600,42 @@ export function createWorld(canvas) {
     fragmentShader: "uniform sampler2D t;uniform vec2 px;uniform float thr;varying vec2 vUv;vec3 s(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;}void main(){vec3 c=(s(0.,0.)*4.+s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))/8.;if(thr>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(thr,thr+.7,l);c=min(c,vec3(14.));}gl_FragColor=vec4(c,1.);}" });
   const upMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, add: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS,
     fragmentShader: "uniform sampler2D t,add;uniform vec2 px;varying vec2 vUv;vec3 s(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;}void main(){vec3 c=(s(-2.,0.)+s(2.,0.)+s(0.,-2.)+s(0.,2.)+2.*(s(-1.,1.)+s(1.,1.)+s(-1.,-1.)+s(1.,-1.)))/12.;gl_FragColor=vec4(c+texture2D(add,vUv).rgb,1.);}" });
-  const finalMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, b: { value: null }, uHull: { value: 1 }, uHit: { value: 0 }, uExp: { value: 1 }, uTime: U.uTime, uCloud: uInCloud, uHaze: U.HAZE, uSunCol: U.uSunCol, uBoost: { value: 0 }, uSunS: { value: new THREE.Vector3() }, uGrade: { value: 0 }, uAspect: { value: 1 } }, vertexShader: QUAD_VS,
-    fragmentShader: `uniform sampler2D t,b;uniform float uHull,uHit,uTime,uExp,uCloud,uBoost,uGrade,uAspect;uniform vec3 uHaze,uSunCol,uSunS;varying vec2 vUv;
+  const finalMat = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: null }, b: { value: null }, uHull: { value: 1 }, uHit: { value: 0 }, uExp: { value: 1 }, uTime: U.uTime, uCloud: uInCloud, uHaze: U.HAZE, uSunCol: U.uSunCol, uBoost: { value: 0 }, uFocus: { value: 0 }, uSunS: { value: new THREE.Vector3() }, uGrade: { value: 0 }, uAspect: { value: 1 } }, vertexShader: QUAD_VS,
+    fragmentShader: `uniform sampler2D t,b;uniform float uHull,uHit,uTime,uExp,uCloud,uBoost,uGrade,uAspect,uFocus;uniform vec3 uHaze,uSunCol,uSunS;varying vec2 vUv;
       float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){vec2 d=vUv-.5;vec3 c=texture2D(t,vUv).rgb;
+        #ifndef LITE
         // speed blur: at full boost the edges of the view smear toward the centre
         if(uBoost>.01){ float k=uBoost*.035*dot(d,d)*4.; for(int i=1;i<6;i++) c+=texture2D(t,vUv-d*k*float(i)).rgb; c/=6.; }
-        c=(c+texture2D(b,vUv).rgb*.16)*uExp;
+        #endif
+        #ifndef NOBLOOM
+        c+=texture2D(b,vUv).rgb*.16;
+        #endif
+        c*=uExp;
+        #ifndef LITE
         // lens flare: a soft halo and a row of ghosts on the line from the sun through the centre
         if(uSunS.z>0.){ vec2 sd=(uSunS.xy-vUv)*vec2(uAspect,1.); float fl=uSunS.z;
           c+=uSunCol*fl*(.12*exp(-dot(sd,sd)*40.)+.05*smoothstep(.04,0.,abs(length(sd)-.18)));
           for(int i=1;i<5;i++){ vec2 g=(mix(uSunS.xy,vec2(1.)-uSunS.xy,float(i)*.28)-vUv)*vec2(uAspect,1.); c+=uSunCol*fl*vec3(.5,.7,1.)*.05*smoothstep(.05+.02*float(i),0.,length(g)); } }
-        c=mix(c,(uHaze*.6+uSunCol*.35)*(1.05-length(d)*.3),uCloud*.8);   // inside a cloud
-        float R=mix(.62,1.3,uHull);c*=mix(.1,1.,smoothstep(R,R-.6,length(d)*1.25))*1.1;c+=vec3(1.,.08,.3)*uHit*(.1+dot(d,d)*2.2);
+        #endif
+        c=mix(c,(uHaze*.6+uSunCol*.35)*(1.05-length(d)*.3),uCloud*.42);   // inside a cloud
+        float R=mix(.62,1.3,uHull);c*=mix(.1,1.,smoothstep(R,R-.6,length(d)*1.25))*1.1;c+=vec3(.8,.05,.12)*uHit*smoothstep(.12,.75,dot(d,d))*mix(.45,1.,uExp);   // red at the edges, the target stays readable
         c=aces(c);float g=dot(c,vec3(.3,.59,.11));c=clamp(mix(vec3(g),c,1.12),0.,1.);
         // era grading: 1940s warm film, 1950s-70s cool steel, the future saturated neon
         if(uGrade>.5&&uGrade<1.5){ c=mix(c,vec3(g*1.08,g*.98,g*.82),.35); c=c*.94+.03; }
         else if(uGrade>1.5&&uGrade<2.5){ c=mix(c,c*vec3(.94,1.,1.07),.8); }
         else if(uGrade>2.5){ c=clamp(mix(vec3(g),c,1.3)*vec3(1.02,.98,1.06),0.,1.); }
+        // Focus: colour drains to a cold blue-grey and the edges close in
+        if(uFocus>.01){ float fg=dot(c,vec3(.3,.59,.11)); c=mix(c,mix(vec3(fg)*vec3(.72,.95,1.18),c,.35),uFocus)*(1.-uFocus*dot(d,d)*1.1); }
         gl_FragColor=vec4(pow(c,vec3(1./2.2))+(h21(vUv*917.+fract(uTime)*31.)-.5)*.014,1.);}` });
   let rtScene = null, down = [], up = [], cssW = 1, cssH = 1;
-  const LEVELS = 5, pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
+  let bloomLevels = 5; const pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
   function buildTargets(w, h) {
     for (const r of [rtScene, ...down, ...up]) if (r) r.dispose(); down = []; up = [];
     const opt = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-    rtScene = new THREE.WebGLRenderTarget(w, h, { ...opt, samples: 4, depthBuffer: true });
-    for (let i = 0; i < LEVELS; i++) { const ww = Math.max(2, w >> (i + 1)), hh = Math.max(2, h >> (i + 1)); down.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); up.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); }
+    rtScene = new THREE.WebGLRenderTarget(w, h, { ...opt, samples: quality.samples, depthBuffer: true });
+    for (let i = 0; i < bloomLevels; i++) { const ww = Math.max(2, w >> (i + 1)), hh = Math.max(2, h >> (i + 1)); down.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); up.push(new THREE.WebGLRenderTarget(ww, hh, { ...opt, depthBuffer: false })); }
   }
 
   // pickups: a spinning crystal inside a soft glow, coloured by kind
@@ -645,31 +653,26 @@ export function createWorld(canvas) {
   buildTheatre(currentTheatre());
 
   const camPos = new THREE.Vector3(0, 215, 540), v = new THREE.Vector3(), cs = new THREE.Vector3();
-  let titleShift = 0, shiftNow = 0;
+  let titleShift = 0, shiftNow = 0, titleLift = 0, liftNow = 0, titleZoom = 1;
   let reduced = false, shake = 0, hit = 0, shownAircraft = -1;
-  // render resolution: up to 2x on sharp screens, stepped down (and back up) to keep the frame rate near 60
-  let deviceDpr = 1, resScale = 1, frameAvg = 1 / 60, sizeT = 0;
-  // Quality presets: render resolution cap, shadow maps, cloud density.
+  // render resolution: up to the level's cap on sharp screens, times the governor's scale (quality.js)
+  let deviceDpr = 1, resScale = 1;
   function setQuality(id) {
     quality = QUALITY[id] || QUALITY.high;
     const on = quality.shadow > 0;
     if (renderer.shadowMap.enabled !== on) { renderer.shadowMap.enabled = on; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
     sunLight.castShadow = on;
     if (on && sunLight.shadow.mapSize.x !== quality.shadow) { sunLight.shadow.mapSize.set(quality.shadow, quality.shadow); sunLight.shadow.map?.dispose(); sunLight.shadow.map = null; }
-    cloudGeo.instanceCount = NC * quality.puffs; for (const g of Object.values(landmarks)) if (g.userData.trees) g.userData.trees.visible = quality.trees; resScale = 1; applySize();
+    cloudGeo.instanceCount = NC * quality.puffs; for (const g of Object.values(landmarks)) if (g.userData.trees) g.userData.trees.visible = quality.trees;
+    meshTiles(quality.land); bloomLevels = quality.bloom;
+    for (const m of [sky.material, landMat, sea.material, finalMat]) { const d = {}; if (quality.lite) d.LITE = ""; if (!quality.bloom) d.NOBLOOM = ""; if (JSON.stringify(d) !== JSON.stringify(m.defines || {})) { m.defines = d; m.needsUpdate = true; } }
+    applySize();
   }
   function applySize() {
-    const pr = Math.max(0.6, Math.min(deviceDpr, quality.dpr) * resScale);
+    const pr = Math.max(0.4, Math.min(deviceDpr, quality.dpr) * resScale);
     if (smokeMat) smokeMat.uniforms.uScale.value = cssH * pr / (2 * Math.tan((camera.fov * Math.PI) / 360));
     renderer.setPixelRatio(pr); renderer.setSize(cssW, cssH, false); camera.aspect = cssW / cssH; camera.updateProjectionMatrix();
     buildTargets(Math.floor(cssW * pr), Math.floor(cssH * pr));
-  }
-  function adaptResolution(dt) {
-    if (!(dt > 0) || dt > 0.5) return;
-    frameAvg += (dt - frameAvg) * 0.05; sizeT += dt;
-    if (sizeT < 2) return;
-    const next = frameAvg > 1 / 45 ? resScale * 0.85 : frameAvg < 1 / 58 ? resScale * 1.1 : resScale, clamped = Math.max(0.5, Math.min(1, next));
-    if (Math.abs(clamped - resScale) > 0.01) { resScale = clamped; sizeT = 0; applySize(); }
   }
   const toScreen = (vec) => { cs.copy(vec).applyMatrix4(camera.matrixWorldInverse); const cx = cs.x, cy = cs.y, cz = cs.z; vec.project(camera);
     return { x: (vec.x * 0.5 + 0.5) * cssW, y: (-vec.y * 0.5 + 0.5) * cssH, on: cz < -1 && Math.abs(vec.x) < 0.96 && Math.abs(vec.y) < 0.94, cx, cy }; };
@@ -680,17 +683,11 @@ export function createWorld(canvas) {
     },
     setReducedMotion(flag) { reduced = Boolean(flag); },
     // slide the title showcase sideways (fraction of the width) so a menu panel does not cover the aircraft
-    setTitleShift(f) { titleShift = Number(f) || 0; },
+    setTitleShift(f, lift = 0, zoom = 1) { titleShift = Number(f) || 0; titleLift = Number(lift) || 0; titleZoom = Number(zoom) || 1; },
     setQuality(id) { setQuality(id); },
+    setScale(k) { if (k !== resScale) { resScale = k; applySize(); } },
     // repaint the player's aircraft; null colours restore each aircraft's own
-    setLivery(livery) {
-      for (const m of playerMeshes) {
-        const { skin, skin2, base } = m.userData.paint;
-        if (!livery?.hull) { skin.color.copy(lin(base[0], base[1], base[2])); skin2.color.copy(lin(base[0] * 0.78, base[1] * 0.78, base[2] * 0.8)); continue; }
-        // livery colours are authored in sRGB, like their CSS swatches
-        skin.color.setRGB(livery.hull[0], livery.hull[1], livery.hull[2], THREE.SRGBColorSpace); skin2.color.setRGB(livery.trim[0], livery.trim[1], livery.trim[2], THREE.SRGBColorSpace);
-      }
-    },
+    setLivery(next) { livery = next; for (const m of playerMeshes) if (m) paint(m); },
     // Screen position of a world point, in CSS pixels; `on` is false when it is behind the camera or off the edge.
     project(x, y, z) { return toScreen(v.set(x, y, z)); },
     // Screen position of a direction from the eye, for horizon-relative symbology.
@@ -701,7 +698,7 @@ export function createWorld(canvas) {
     snapshot() { return renderer.domElement.toDataURL("image/png"); },
     render(state, events, view, dt) {
       const p = state.player, playing = state.phase === "playing";
-      U.uTime.value = state.t; adaptResolution(dt); stepWrecks(dt); stepRings(dt);
+      U.uTime.value = state.t; stepWrecks(dt); stepRings(dt); stepBalls(dt); stepFlares(dt);
       for (const b of landmarks[builtTheatre]?.userData.beams || []) if (b.visible) b.rotation.set(0.5 + 0.25 * Math.sin(state.t * 0.31 + b.userData.phase), state.t * 0.2 + b.userData.phase, 0.3 * Math.sin(state.t * 0.23 + b.userData.phase * 2), "YXZ"); sea.position.set(camera.position.x, 0, camera.position.z);
       uInCloud.value += ((insideCloud(camera.position) ? 1 : 0) - uInCloud.value) * Math.min(1, dt * 4);
       if (sunLight.castShadow) { sunLight.target.position.copy(camera.position); sunLight.position.copy(camera.position).addScaledVector(sunDir, 700); }
@@ -718,6 +715,10 @@ export function createWorld(canvas) {
           if (e.carrier) for (let k = 0; k < 50; k++) puff(e.x + jit(40), 6, e.z + jit(40), jit(8), 12 + Math.random() * 14, jit(8), 7, 6, 10, 0.7, [0.06, 0.055, 0.05]);
           if (e.ground) for (let k = 0; k < 24; k++) puff(e.x + jit(10), 1, e.z + jit(10), jit(14), 18 + Math.random() * 22, jit(14), 1.6, 4, 9, 0.7, [0.85, 0.9, 0.95]);
         }
+        else if (e.type === "flare") popFlares(p);
+        else if (e.type === "gun") muzzleT = 0.05;
+        else if (e.type === "dodge") burst(e, 46, 80, 0.7, [0.5, 2, 3]);
+        else if (e.type === "rage") { blast(e, 80); shake = Math.max(shake, 0.6); }
         else if (e.type === "missileEnd") burst(e, 14, 40, 0.5, [4, 2, 0.6]);
         else if (e.type === "bombEnd") { if (e.hit) blast(e, 120); for (let k = 0; k < 30; k++) puff(e.x + jit(6), 1, e.z + jit(6), jit(8), 26 + Math.random() * 30, jit(8), 2, 3, 8, 0.75, [0.88, 0.92, 0.95]); }
         else if (e.type === "leak") { const y = Math.max(1, terrainHeight(e.x, e.z)); blast({ x: e.x, y, z: e.z }, 140); for (let k = 0; k < 40; k++) puff(e.x + jit(30), y + 2, e.z + jit(30), jit(6), 10 + Math.random() * 12, jit(6), 6, 6, 9, 0.65, [0.07, 0.065, 0.06]); }
@@ -726,12 +727,26 @@ export function createWorld(canvas) {
       }
       if (shownAircraft !== state.aircraftId) { shownAircraft = state.aircraftId; playerMeshes.forEach((m, i) => { if (i !== shownAircraft) m.visible = false; }); }
       const title = state.phase === "title";
-      const own = playerMeshes[state.aircraftId]; own.visible = (view.chase && playing) || title; if (own.visible) { pose(own, p, p.bank); spin(own, dt); }
+      const own = playerMesh(state.aircraftId); own.visible = (view.chase && playing) || title; if (own.visible) {
+        // a barrel roll: one full turn, eased at both ends
+        const rk = p.rollT > 0 ? 1 - p.rollT / CFG.rollTime : 0, turn = p.rollT > 0 ? (rk - Math.sin(rk * Math.PI * 2) / (Math.PI * 2)) * Math.PI * 2 * p.rollDir : 0;
+        pose(own, p, p.bank + turn); spin(own, dt);
+        const thr = own.userData.throttle, wantThr = playing && view.boost ? 1 : 0.22; thr.value += (wantThr - thr.value) * Math.min(1, dt * 6);
+        for (const f of own.userData.glows) f.scale.setScalar(0.8 + thr.value * 1.5);
+        own.userData.stores.forEach((s, i) => { s.visible = title || i < p.missiles; });
+      }
+      { const a = state.ally, m = a && (playing || state.phase === "won") ? allyMesh(state.aircraftId) : null; if (allyShown && allyShown !== m) allyShown.visible = false; allyShown = m;
+        if (m) { m.visible = true; pose(m, a, a.bank); spin(m, dt); m.userData.throttle.value = a.speed > state.tune.speed * 1.2 ? 0.9 : 0.25; } }
+      muzzleT -= dt; muzzle.visible = muzzleT > 0 && playing; if (muzzle.visible) { muzzle.position.set(p.x + p.fx * 8, p.y + p.fy * 8, p.z + p.fz * 8); muzzle.scale.setScalar(5 + Math.random() * 4); }
+      (state.threats || []).forEach((m, i) => { const mesh = threatMeshes[i], tr = threatTrails[i], gl = threatGlows[i]; mesh.visible = tr.line.visible = gl.visible = m.alive; if (!m.alive) { tr.live = false; return; }
+        pose(mesh, m, 0); v.set(m.x - m.fx * 2.6, m.y - m.fy * 2.6, m.z - m.fz * 2.6); gl.position.copy(v); if (!tr.live) { tr.live = true; tr.reset(v); } tr.push(v);
+        if (emit(70, dt)) puff(v.x + jit(0.6), v.y + jit(0.6), v.z + jit(0.6), jit(2), 0.6, jit(2), 2.6, 1.3, 2.8, 0.55, [0.82, 0.8, 0.8]); });
+      if (!state.threats?.length) for (let i = 0; i < threatMeshes.length; i++) threatMeshes[i].visible = threatTrails[i].line.visible = threatGlows[i].visible = false;
       { // ailerons follow roll rate
         const rate = dt > 0 ? (p.bank - (own.userData.lastBank ?? p.bank)) / dt : 0; own.userData.lastBank = p.bank;
         own.userData.ail = (own.userData.ail || 0) + (Math.max(-1, Math.min(1, rate * 0.6)) - (own.userData.ail || 0)) * Math.min(1, dt * 8);
         for (const f of own.userData.flaps) f.hinge.rotation.x = own.userData.ail * 0.45 * f.side; }
-      for (const m of playerMeshes) if (m !== own) m.visible = false;
+      for (const m of playerMeshes) if (m && m !== own) m.visible = false;
       if (playing) placeShadow(shadows[0], p, 14); else shadows[0].visible = false;
       // vortices show while pulling hard (bank) or boosting; positions come from the posed mesh's wingtips
       const pull = playing && view.chase && (Math.abs(p.bank) > 0.55 || p.speed > state.tune.speed * 1.25);
@@ -769,7 +784,7 @@ export function createWorld(canvas) {
         if (emit(45, dt)) puff(m.x - m.fx * 2 + jit(0.6), m.y - m.fy * 2 + jit(0.6), m.z - m.fz * 2 + jit(0.6), jit(2), 0.6, jit(2), 1.8, 1.1, 2.2, 0.45, [0.78, 0.8, 0.84]); });
       state.bullets.forEach((b, i) => {
         if (!b.alive) { bPos.fill(0, i * 6, i * 6 + 6); return; }
-        const k = 0.045 * (U.uNight.value ? 1.8 : 1), n = U.uNight.value ? 2.2 : 1, c = b.hostile ? [6 * n, 0.9 * n, 2.4 * n] : [1.2 * n, 4.5 * n, 6 * n];   // longer, hotter tracers at night
+        const k = 0.045 * (U.uNight.value ? 1.8 : 1), n = U.uNight.value ? 2.2 : 1, c = b.hostile ? [6 * n, 0.9 * n, 1.2 * n] : b.ally ? [5 * n, 3.4 * n, 0.8 * n] : [1.2 * n, 4.5 * n, 6 * n];   // longer, hotter tracers at night
         bPos.set([b.x, b.y, b.z, b.x - b.vx * k, b.y - b.vy * k, b.z - b.vz * k], i * 6); bCol.set([c[0], c[1], c[2], c[0] * 0.15, c[1] * 0.15, c[2] * 0.15], i * 6);
       });
       bGeo.attributes.position.needsUpdate = true; bGeo.attributes.color.needsUpdate = true;
@@ -794,7 +809,7 @@ export function createWorld(canvas) {
         m.core.material.color.setRGB(c[0], c[1], c[2]); m.halo.material.color.setRGB(c[0] * blink, c[1] * blink, c[2] * blink);
       });
       for (let i = 0; i < MAXS; i++) {
-        if (sLife[i] <= 0) { sAlpha[i] = 0; continue; }
+        if (sLife[i] <= 0) { sAlpha[i] = sSize[i] = 0; continue; }   // no size either: an invisible puff still costs its pixels
         sLife[i] -= dt; const k = Math.max(0, sLife[i] / sMax[i]), j = i * 3, dr = Math.exp(-dt * 0.8);
         sV[j] *= dr; sV[j + 1] *= dr; sV[j + 2] *= dr; sP[j] += sV[j] * dt; sP[j + 1] += sV[j + 1] * dt; sP[j + 2] += sV[j + 2] * dt;
         sSize[i] = sSize0[i] + sGrow[i] * (sMax[i] - sLife[i]); sAlpha[i] = sA0[i] * Math.min(1, (1 - k) * 8) * k;
@@ -806,8 +821,9 @@ export function createWorld(canvas) {
       shake *= Math.exp(-dt * 5); hit *= Math.exp(-dt * 4);
       const boostK = clamp((p.speed - state.tune.speed) / (state.tune.boost - state.tune.speed), 0, 1);
       { const want = title ? titleShift : 0; shiftNow += (want - shiftNow) * Math.min(1, dt * 4); if (Math.abs(shiftNow - want) < 0.001) shiftNow = want;
-        if (shiftNow) camera.setViewOffset(cssW, cssH, -shiftNow * cssW, 0, cssW, cssH); else if (camera.view?.enabled) camera.clearViewOffset(); }
-      if (title && !reduced) { const a = state.t * 0.18; camPos.set(p.x + Math.cos(a) * 34, p.y + 7 + Math.sin(a * 0.7) * 4, p.z + Math.sin(a) * 34); }   // slow showcase orbit
+        const up = title ? titleLift : 0; liftNow += (up - liftNow) * Math.min(1, dt * 4); if (Math.abs(liftNow - up) < 0.001) liftNow = up;
+        if (shiftNow || liftNow) camera.setViewOffset(cssW, cssH, -shiftNow * cssW, liftNow * cssH, cssW, cssH); else if (camera.view?.enabled) camera.clearViewOffset(); }
+      if (title && !reduced) { const a = state.t * 0.18; const R = 23 * titleZoom; camPos.set(p.x + Math.cos(a) * R, p.y + R * (0.24 + Math.sin(a * 0.7) * 0.16), p.z + Math.sin(a) * R); }   // slow showcase orbit
       else if (view.chase && state.phase !== "over") camPos.lerp(v.set(p.x - p.fx * 25, p.y - p.fy * 25 + 6.5, p.z - p.fz * 25), Math.min(1, dt * 9));
       else camPos.set(p.x + p.fx * 1.4, p.y + p.fy * 1.4 + 0.8, p.z + p.fz * 1.4);
       const sh = reduced ? 0 : shake * 0.8;
@@ -819,12 +835,13 @@ export function createWorld(canvas) {
 
       renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
       let src = rtScene;
-      for (let i = 0; i < LEVELS; i++) { downMat.uniforms.t.value = src.texture; downMat.uniforms.px.value.set(1 / src.width, 1 / src.height); downMat.uniforms.thr.value = i === 0 ? 1 : 0; pass(downMat, down[i]); src = down[i]; }
-      let acc = down[LEVELS - 1];
-      for (let i = LEVELS - 2; i >= 0; i--) { upMat.uniforms.t.value = acc.texture; upMat.uniforms.add.value = down[i].texture; upMat.uniforms.px.value.set(1 / acc.width, 1 / acc.height); pass(upMat, up[i]); acc = up[i]; }
-      finalMat.uniforms.t.value = rtScene.texture; finalMat.uniforms.b.value = acc.texture;
+      for (let i = 0; i < bloomLevels; i++) { downMat.uniforms.t.value = src.texture; downMat.uniforms.px.value.set(1 / src.width, 1 / src.height); downMat.uniforms.thr.value = i === 0 ? 1 : 0; pass(downMat, down[i]); src = down[i]; }
+      let acc = down[bloomLevels - 1];
+      for (let i = bloomLevels - 2; i >= 0; i--) { upMat.uniforms.t.value = acc.texture; upMat.uniforms.add.value = down[i].texture; upMat.uniforms.px.value.set(1 / acc.width, 1 / acc.height); pass(upMat, up[i]); acc = up[i]; }
+      finalMat.uniforms.t.value = rtScene.texture; finalMat.uniforms.b.value = acc?.texture ?? null;
       finalMat.uniforms.uHull.value = playing ? 0.45 + 0.55 * p.hull / state.tune.hull : 1; finalMat.uniforms.uHit.value = hit; finalMat.uniforms.uExp.value = finalExposure;
       { const fu = finalMat.uniforms, era = state.tune?.era; fu.uGrade.value = era === "ww2" ? 1 : era === "korea" || era === "cold" ? 2 : era === "future" ? 3 : 0;
+        fu.uFocus.value += ((playing && p.focusT > 0 ? 1 : 0) - fu.uFocus.value) * 0.12;
         fu.uBoost.value = reduced ? 0 : boostK; fu.uAspect.value = cssW / cssH;
         const sp = v.copy(sunDir).multiplyScalar(4000).add(camera.position).project(camera), facing = camera.getWorldDirection(cs).dot(sunDir);
         const on = facing > 0 && Math.abs(sp.x) < 1.2 && Math.abs(sp.y) < 1.2 && U.uNight.value === 0 && uInCloud.value < 0.5 ? (1 - Math.max(Math.abs(sp.x), Math.abs(sp.y)) / 1.2) : 0;

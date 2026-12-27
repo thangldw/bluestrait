@@ -3,6 +3,7 @@
 import { readStore, writeStore } from "./storage.js";
 import viContent from "./content/vi.js";
 import jaContent from "./content/ja.js";
+import added from "./content/ui.js";
 
 export const LANGS = [{ id: "en", name: "English" }, { id: "vi", name: "Tiếng Việt" }, { id: "ja", name: "日本語" }];
 
@@ -20,8 +21,8 @@ const VI = {
   "Left thumb": "Ngón cái trái", "drag to steer": "kéo để lái", "Guns": "Súng", "fire on their own on target": "tự bắn khi nhắm trúng", "missile on lock": "tên lửa khi khóa", "Burner": "Tăng tốc", "hold for speed": "giữ để tăng tốc",
   "Mouse": "Chuột", "the nose follows the cursor": "mũi máy bay theo con trỏ", "guns": "súng", "missile": "tên lửa", "afterburner": "tăng tốc", "cockpit / chase view": "góc nhìn buồng lái / phía sau", "pause": "tạm dừng",
   "stick · A/RT guns · B/RB missile · LT burner · Start pause": "cần · A/RT súng · B/RB tên lửa · LT tăng tốc · Start tạm dừng", "Gamepad": "Tay cầm",
-  "Paused": "Tạm dừng", "Resume": "Tiếp tục", "Restart": "Chơi lại", "Quit to title": "Về màn hình chính", "📸 Save photo": "📸 Lưu ảnh", "resumes": "để tiếp tục",
-  "TODAY'S CONTRACTS · +{xp} XP EACH": "HỢP ĐỒNG HÔM NAY · +{xp} XP MỖI CÁI", "🎁 Pip's gift collected": "🎁 Đã nhận quà của Pip", "📖 Logbook · {n}/{total} aircraft": "📖 Sổ bay · {n}/{total} máy bay",
+  "Paused": "Tạm dừng", "Resume": "Tiếp tục", "Restart": "Chơi lại", "Quit to title": "Về màn hình chính", "Save photo": "Lưu ảnh", "resumes": "để tiếp tục",
+  "TODAY'S CONTRACTS · +{xp} XP EACH": "HỢP ĐỒNG HÔM NAY · +{xp} XP MỖI CÁI", "Pip's gift collected": "Đã nhận quà của Pip", "Logbook · {n}/{total} aircraft": "Sổ bay · {n}/{total} máy bay",
   "Pilot's logbook": "Sổ bay của phi công", "{n} of {total} aircraft logged. Fly one or shoot one down to add it.": "Đã ghi {n}/{total} máy bay. Lái hoặc bắn rơi một chiếc để thêm vào.", "Close logbook": "Đóng sổ bay",
   "Shoot down 15 aircraft": "Bắn rơi 15 máy bay", "Shoot down 40 aircraft": "Bắn rơi 40 máy bay", "Down 2 enemy aces": "Hạ 2 ace địch", "Stop 6 bombers": "Chặn 6 máy bay ném bom", "Sink 2 ships": "Đánh chìm 2 tàu",
   "Grab 4 pickups": "Nhặt 4 vật phẩm", "Get a 4-kill streak": "Hạ liên tiếp 4 chiếc", "Win 2 missions": "Thắng 2 màn", "Win a mission with 3 stars": "Thắng một màn 3 sao", "Fly 3 sorties": "Bay 3 lượt", "Clear 2 waves without a hit": "Qua 2 đợt không trúng đạn",
@@ -54,8 +55,8 @@ const JA = {
   "Left thumb": "左親指", "drag to steer": "ドラッグで操縦", "Guns": "機銃", "fire on their own on target": "照準に入ると自動射撃", "missile on lock": "ロックでミサイル", "Burner": "加速", "hold for speed": "長押しで加速",
   "Mouse": "マウス", "the nose follows the cursor": "機首がカーソルを追う", "guns": "機銃", "missile": "ミサイル", "afterburner": "アフターバーナー", "cockpit / chase view": "コックピット / 追尾視点", "pause": "一時停止",
   "stick · A/RT guns · B/RB missile · LT burner · Start pause": "スティック · A/RT 機銃 · B/RB ミサイル · LT 加速 · Start 一時停止", "Gamepad": "ゲームパッド",
-  "Paused": "一時停止中", "Resume": "再開", "Restart": "やり直す", "Quit to title": "タイトルへ", "📸 Save photo": "📸 写真を保存", "resumes": "で再開",
-  "TODAY'S CONTRACTS · +{xp} XP EACH": "今日の契約 · 各 +{xp} XP", "🎁 Pip's gift collected": "🎁 ピップのプレゼント受取済み", "📖 Logbook · {n}/{total} aircraft": "📖 航空日誌 · {n}/{total} 機",
+  "Paused": "一時停止中", "Resume": "再開", "Restart": "やり直す", "Quit to title": "タイトルへ", "Save photo": "写真を保存", "resumes": "で再開",
+  "TODAY'S CONTRACTS · +{xp} XP EACH": "今日の契約 · 各 +{xp} XP", "Pip's gift collected": "ピップのプレゼント受取済み", "Logbook · {n}/{total} aircraft": "航空日誌 · {n}/{total} 機",
   "Pilot's logbook": "パイロットの航空日誌", "{n} of {total} aircraft logged. Fly one or shoot one down to add it.": "{total} 機中 {n} 機を記録。乗るか撃墜すると追加される。", "Close logbook": "日誌を閉じる",
   "Shoot down 15 aircraft": "15 機撃墜", "Shoot down 40 aircraft": "40 機撃墜", "Down 2 enemy aces": "敵エースを 2 機撃墜", "Stop 6 bombers": "爆撃機を 6 機阻止", "Sink 2 ships": "艦船を 2 隻撃沈",
   "Grab 4 pickups": "アイテムを 4 個取る", "Get a 4-kill streak": "4 機連続撃墜", "Win 2 missions": "ミッションを 2 回クリア", "Win a mission with 3 stars": "星 3 つでクリア", "Fly 3 sorties": "3 回出撃", "Clear 2 waves without a hit": "被弾なしで 2 ウェーブ突破",
@@ -74,6 +75,7 @@ const JA = {
   "Export save": "セーブを書き出す", "Import save": "セーブを読み込む", "Save file downloaded": "セーブファイルを保存しました", "This browser can't export the save": "このブラウザではセーブを書き出せません", "Replace this browser's progress with the file? This can't be undone.": "このブラウザの進行状況をファイルの内容で置き換えますか？元に戻せません。", "That file isn't a Blue Strait save": "Blue Strait のセーブファイルではありません", "A new version of Blue Strait is ready": "Blue Strait の新しいバージョンがあります", "Later": "あとで",
 };
 const DICTS = { vi: VI, ja: JA };
+for (const [en, [vi, ja]] of Object.entries(added)) { VI[en] = vi; JA[en] = ja; }
 
 const guess = () => { const l = (typeof navigator !== "undefined" && navigator.language) || "en"; return l.startsWith("vi") ? "vi" : l.startsWith("ja") ? "ja" : "en"; };
 let lang = (() => { const v = readStore("strait-lang", ""); return DICTS[v] || v === "en" ? v : guess(); })();
