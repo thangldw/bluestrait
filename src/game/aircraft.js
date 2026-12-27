@@ -99,8 +99,6 @@ export const AIRCRAFT = [
     stab: [[0.35, 3.6], [1.9, 4.1], [1.9, 4.6], [0.35, 4.5]], fin: [[2.2, 0], [4.4, 0], [4.6, 1.6], [3.6, 1.6]], finX: 0, cant: 0, nozzles: [[-1.9, 1.4, 0.38], [1.9, 1.4, 0.38]], hump: [0.45, 0.45, 1.8] },
 ];
 
-// Bombers fly to a target instead of dogfighting (model.js). Ids by role, for campaign rosters.
-export const BOMBER_IDS = new Set([7, 11, 12, 13, 16, 21, 23, 29]);
 
 export const mirrorOutline = (half) => half.map(([x, z]) => [-x, z]);
 // A half outline that starts and ends on the centre line, closed into the whole shape.

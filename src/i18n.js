@@ -9,18 +9,18 @@ export const LANGS = [{ id: "en", name: "English" }, { id: "vi", name: "Tiếng 
 
 const VI = {
   "Workshop": "Xưởng", "WORKSHOP": "XƯỞNG NÂNG CẤP", "Engine": "Động cơ", "Armour": "Giáp", "+4% speed": "+4% tốc độ", "+8% hull": "+8% độ bền", "+8% gun damage": "+8% sát thương súng", "MAX": "TỐI ĐA",
-  "REPLAY": "PHÁT LẠI", "Skip": "Bỏ qua", "Replay last kill": "Xem lại pha hạ địch cuối", "Narration": "Thuyết minh", "Locked: {hint}": "Chưa mở: {hint}", "Rank: {name}": "Cấp: {name}", "Graphics": "Đồ họa", "Low": "Thấp", "Medium": "Vừa", "High": "Cao", "Ultra": "Siêu cao",
+  "REPLAY": "PHÁT LẠI", "Skip": "Bỏ qua", "Replay last kill": "Xem lại pha hạ địch cuối", "Narration": "Thuyết minh", "Locked: {hint}": "Chưa mở: {hint}", "Graphics": "Đồ họa", "Low": "Thấp", "Medium": "Vừa", "High": "Cao", "Ultra": "Siêu cao",
   "Take off": "Cất cánh", "Fly again": "Bay lại", "Next mission": "Màn tiếp theo", "Sound": "Âm thanh", "Story films": "Phim lịch sử", "Reduced motion": "Giảm chuyển động", "FPS counter": "Hiện FPS", "Campaigns": "Chiến dịch", "Hangar": "Nhà chứa", "Profile": "Hồ sơ", "Menu": "Menu", "Language": "Ngôn ngữ",
   "SCORE": "ĐIỂM", "KILLS": "HẠ", "WAVE": "ĐỢT", "BEST": "KỶ LỤC", "ENDLESS": "VÔ TẬN", "Survival": "Sinh tồn", "LOCKED": "KHÓA", "MISSION {n}": "MÀN {n}",
   "Watch the story ›": "Xem phim ›", "MISSION COMPLETE": "HOÀN THÀNH", "MISSION FAILED": "THẤT BẠI", "SHOT DOWN": "BỊ BẮN RƠI", "NEW BEST": "KỶ LỤC MỚI", "TODAY'S BEST": "KỶ LỤC HÔM NAY",
   "{n} targets down": "Hạ {n} mục tiêu", "{n} target down": "Hạ {n} mục tiêu", "Too many bombers reached {name}": "Quá nhiều máy bay ném bom tới {name}",
   "Waves keep coming and get harder. How long can you hold the strait?": "Từng đợt địch kéo đến, mỗi lúc một khó. Bạn giữ eo biển được bao lâu?",
-  "Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.": "Tiêm kích địch đang bay trên quần đảo. Hướng mũi máy bay vào chúng, súng sẽ tự bắn; khi ô kim cương khóa mục tiêu, phóng tên lửa.",
-  "Each mission opens with a short film of what really happened, then you fly it.": "Mỗi màn mở đầu bằng một đoạn phim ngắn về sự kiện có thật, rồi bạn bay chính trận đó.",
-  "AIR COMBAT OVER THE STRAIT": "KHÔNG CHIẾN TRÊN EO BIỂN",
-  "Left thumb": "Ngón cái trái", "drag to steer": "kéo để lái", "Guns": "Súng", "fire on their own on target": "tự bắn khi nhắm trúng", "missile on lock": "tên lửa khi khóa", "Burner": "Tăng tốc", "hold for speed": "giữ để tăng tốc",
+
+
+
+  "Left thumb": "Ngón cái trái", "drag to steer": "kéo để lái", "Guns": "Súng", "fire on their own on target": "tự bắn khi nhắm trúng", "missile on lock": "tên lửa khi khóa",
   "Mouse": "Chuột", "the nose follows the cursor": "mũi máy bay theo con trỏ", "guns": "súng", "missile": "tên lửa", "afterburner": "tăng tốc", "cockpit / chase view": "góc nhìn buồng lái / phía sau", "pause": "tạm dừng",
-  "stick · A/RT guns · B/RB missile · LT burner · Start pause": "cần · A/RT súng · B/RB tên lửa · LT tăng tốc · Start tạm dừng", "Gamepad": "Tay cầm",
+  "Gamepad": "Tay cầm",
   "Paused": "Tạm dừng", "Resume": "Tiếp tục", "Restart": "Chơi lại", "Quit to title": "Về màn hình chính", "Save photo": "Lưu ảnh", "resumes": "để tiếp tục",
   "TODAY'S CONTRACTS · +{xp} XP EACH": "HỢP ĐỒNG HÔM NAY · +{xp} XP MỖI CÁI", "Pip's gift collected": "Đã nhận quà của Pip", "Logbook · {n}/{total} aircraft": "Sổ bay · {n}/{total} máy bay",
   "Pilot's logbook": "Sổ bay của phi công", "{n} of {total} aircraft logged. Fly one or shoot one down to add it.": "Đã ghi {n}/{total} máy bay. Lái hoặc bắn rơi một chiếc để thêm vào.", "Close logbook": "Đóng sổ bay",
@@ -43,18 +43,18 @@ const VI = {
 
 const JA = {
   "Workshop": "工房", "WORKSHOP": "工房", "Engine": "エンジン", "Armour": "装甲", "+4% speed": "速度 +4%", "+8% hull": "耐久 +8%", "+8% gun damage": "機銃威力 +8%", "MAX": "最大",
-  "REPLAY": "リプレイ", "Skip": "スキップ", "Replay last kill": "最後の撃墜をリプレイ", "Narration": "ナレーション", "Locked: {hint}": "未獲得: {hint}", "Rank: {name}": "階級: {name}", "Graphics": "画質", "Low": "低", "Medium": "中", "High": "高", "Ultra": "最高",
+  "REPLAY": "リプレイ", "Skip": "スキップ", "Replay last kill": "最後の撃墜をリプレイ", "Narration": "ナレーション", "Locked: {hint}": "未獲得: {hint}", "Graphics": "画質", "Low": "低", "Medium": "中", "High": "高", "Ultra": "最高",
   "Take off": "離陸", "Fly again": "もう一度", "Next mission": "次のミッション", "Sound": "サウンド", "Story films": "ストーリー映像", "Reduced motion": "動きを減らす", "FPS counter": "FPS表示", "Campaigns": "キャンペーン", "Hangar": "格納庫", "Profile": "プロフィール", "Menu": "メニュー", "Language": "言語",
   "SCORE": "スコア", "KILLS": "撃墜", "WAVE": "ウェーブ", "BEST": "ベスト", "ENDLESS": "エンドレス", "Survival": "サバイバル", "LOCKED": "ロック中", "MISSION {n}": "ミッション {n}",
   "Watch the story ›": "ストーリーを見る ›", "MISSION COMPLETE": "ミッション完了", "MISSION FAILED": "ミッション失敗", "SHOT DOWN": "撃墜された", "NEW BEST": "自己ベスト", "TODAY'S BEST": "今日のベスト",
   "{n} targets down": "{n} 機撃墜", "{n} target down": "{n} 機撃墜", "Too many bombers reached {name}": "爆撃機が{name}に到達しすぎた",
   "Waves keep coming and get harder. How long can you hold the strait?": "敵は波状に押し寄せ、だんだん手強くなる。どこまで海峡を守れるか？",
-  "Hostile fighters are over the islands. Point your nose at one and the guns open up by themselves; when the diamond locks, send a missile.": "島々の上空に敵戦闘機。機首を向ければ機銃は自動で撃つ。ダイヤがロックしたらミサイル発射。",
-  "Each mission opens with a short film of what really happened, then you fly it.": "各ミッションは実際の出来事を描く短い映像で始まり、その戦いを自分で飛ぶ。",
-  "AIR COMBAT OVER THE STRAIT": "海峡上空の空中戦",
-  "Left thumb": "左親指", "drag to steer": "ドラッグで操縦", "Guns": "機銃", "fire on their own on target": "照準に入ると自動射撃", "missile on lock": "ロックでミサイル", "Burner": "加速", "hold for speed": "長押しで加速",
+
+
+
+  "Left thumb": "左親指", "drag to steer": "ドラッグで操縦", "Guns": "機銃", "fire on their own on target": "照準に入ると自動射撃", "missile on lock": "ロックでミサイル",
   "Mouse": "マウス", "the nose follows the cursor": "機首がカーソルを追う", "guns": "機銃", "missile": "ミサイル", "afterburner": "アフターバーナー", "cockpit / chase view": "コックピット / 追尾視点", "pause": "一時停止",
-  "stick · A/RT guns · B/RB missile · LT burner · Start pause": "スティック · A/RT 機銃 · B/RB ミサイル · LT 加速 · Start 一時停止", "Gamepad": "ゲームパッド",
+  "Gamepad": "ゲームパッド",
   "Paused": "一時停止中", "Resume": "再開", "Restart": "やり直す", "Quit to title": "タイトルへ", "Save photo": "写真を保存", "resumes": "で再開",
   "TODAY'S CONTRACTS · +{xp} XP EACH": "今日の契約 · 各 +{xp} XP", "Pip's gift collected": "ピップのプレゼント受取済み", "Logbook · {n}/{total} aircraft": "航空日誌 · {n}/{total} 機",
   "Pilot's logbook": "パイロットの航空日誌", "{n} of {total} aircraft logged. Fly one or shoot one down to add it.": "{total} 機中 {n} 機を記録。乗るか撃墜すると追加される。", "Close logbook": "日誌を閉じる",

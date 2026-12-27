@@ -26,8 +26,6 @@ export const STORY_DISCLAIMERS = {
   aurora: { time: "2081", place: "Polar ice", view: "sky", mark: null, title: "This story is fiction.", body: "Nothing in Aurora Front happened. The aircraft, the swarm and the places are invented." },
   neon: { time: "2099", place: "New Kaigan", view: "sky", mark: null, title: "This story is fiction.", body: "Nothing in Neon Skyline happened. New Kaigan, its towers and its swarm are invented." },
 };
-// The first historical campaign's disclaimer, kept for older imports.
-export const STORY_DISCLAIMER = STORY_DISCLAIMERS.midway;
 
 export const STORY = [
   {

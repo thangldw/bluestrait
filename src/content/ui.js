@@ -57,7 +57,6 @@ export default {
   "stick · A/RT guns · B/RB missile · X roll · LT burner · D-pad flares, Focus and orders · Start pause": ["cần lái · A/RT súng · B/RB tên lửa · X lộn vòng · LT tăng lực · D-pad mồi nhiệt, Tập trung và ra lệnh · Start tạm dừng", "スティックで操縦 · A/RT 機銃 · B/RB ミサイル · X ロール · LT 加速 · 十字キーでフレア、フォーカス、指示 · Start ポーズ"],
   "Automatic": ["Tự động", "自動"], "Very low": ["Rất thấp", "最低"], "Save power (30 FPS)": ["Tiết kiệm pin (30 FPS)", "省電 (30 FPS)"],
   // in flight
-  "Day": ["Ban ngày", "昼"], "Dawn": ["Bình minh", "夜明け"], "Dusk": ["Hoàng hôn", "夕暮れ"], "Night": ["Ban đêm", "夜"],
   "AGILITY": ["LINH HOẠT", "機敏さ"], "ARMOUR": ["GIÁP", "装甲"], "TO BEAT": ["CẦN VƯỢT", "目標"], "{n} SHIPS": ["{n} TÀU", "艦船 {n}"], "HULL": ["ĐỘ BỀN", "耐久"],
   "{n} THROUGH · {of} LOSES": ["ĐÃ LỌT {n} · LỌT {of} LÀ THUA", "通過 {n} 機 · {of} 機で失敗"],
   "DIRECT HIT": ["TRÚNG ĐÍCH", "直撃"], "MISS": ["TRƯỢT", "外れ"],
