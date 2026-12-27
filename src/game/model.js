@@ -1,5 +1,5 @@
 import { CFG } from "./config.js";
-import { AIRCRAFT, BOMBER_IDS } from "./aircraft.js";
+import { AIRCRAFT } from "./aircraft.js";
 import { steerToward, updateEnemy } from "./ai.js";
 import { CAMPAIGNS, MISSIONS, campaignOf, tierOf } from "./missions.js";
 import { setTheatre, terrainHeight } from "./terrain.js";
