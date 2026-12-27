@@ -29,6 +29,9 @@ try {
   assert.ok(await pg.getByText(/FPS counter/).count(), "FPS counter setting");
   await pg.getByRole("button", { name: /Campaigns/ }).click();
   assert.ok(await pg.locator(".mission").count() >= 5, "mission route shown");
+  step("the language pill switches the menu");
+  const pill = pg.getByRole("combobox", { name: /Language \/ Ngôn ngữ/ });
+  for (const [id, takeOff] of [["vi", "Cất cánh"], ["ja", null], ["en", "Take off"]]) { await pill.selectOption(id); if (takeOff) assert.equal(await pg.locator("button.go").innerText(), takeOff); assert.equal(await pg.evaluate(() => document.documentElement.lang), id); }
   step("a run starts and the HUD shows");
   await pg.click("button.go"); await pg.waitForTimeout(4000);
   assert.ok(await pg.locator(".game.phase-playing").count(), "playing phase");

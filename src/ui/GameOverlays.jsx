@@ -113,6 +113,9 @@ export function GameOverlays(props) {
         <button type="button" className="menu-rank" onClick={() => show("pilot")}>
           <span><b>{tc("ranks", rank.index) || rank.name}</b><i className="track"><i style={{ width: `${rank.progress * 100}%` }} /></i></span><small><Icon name="credits" size={15} />{workshop.credits.toLocaleString("en-US")}</small>
         </button>
+        <select className="menu-lang" value={settings.lang} onChange={(e) => settings.onLangChange(e.target.value)} aria-label="Language / Ngôn ngữ / 言語">
+          {settings.langs.map((l) => <option key={l.id} value={l.id} lang={l.id} title={l.name}>{l.id.toUpperCase()}</option>)}
+        </select>
       </header>
 
       <div className={`sheet tab-${tab}`} key={tab}>

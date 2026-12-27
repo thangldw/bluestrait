@@ -51,8 +51,7 @@ body button.support-floating-trigger.support-coffee[aria-controls="supportDialog
 body button.support-floating-trigger.support-coffee:focus-visible { outline: 2px solid #ffd166; outline-offset: -2px; }
 .support-coffee svg { width: 26px; height: 26px; }
 body:has(.game:not(.phase-title)) button.support-floating-trigger.support-coffee[aria-controls="supportDialog"] { display: none !important; }
-body:has(.support-coffee) .menu-rank { margin-right: 40px; }
-@media (min-width: 761px) and (max-width: 840px) { body:has(.support-coffee) .menu-rank .track { width: 48px; } }
+body:has(.support-coffee) .menu-lang { margin-right: 38px; }
 @media (max-width: 1080px) { body button.support-floating-trigger.support-coffee[aria-controls="supportDialog"] { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); } }
 @media (max-width: 760px) { body button.support-floating-trigger.support-coffee[aria-controls="supportDialog"] { top: calc(6px + env(safe-area-inset-top, 0px)); height: 36px; } }
 @media (max-height: 520px) { body button.support-floating-trigger.support-coffee[aria-controls="supportDialog"] { top: calc(5px + env(safe-area-inset-top, 0px)); height: 40px; } }

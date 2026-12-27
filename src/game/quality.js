@@ -1,13 +1,13 @@
 // Graphics levels, the first guess for a device, and the governor that keeps the frame rate up. Pure: no DOM, no three.js.
 
 // dpr: render resolution cap. samples: multisampling. bloom: blur levels (0 = none). lite: cheaper shaders and HUD without glow.
-// land: draw every n-th terrain sample. puffs: per cloud. fx: share of smoke puffs. fps: frame rate cap on fast screens (0 = none).
+// rays: sun shafts. land: draw every n-th terrain sample. puffs: per cloud. fx: share of smoke puffs. fps: frame rate cap on fast screens (0 = none).
 export const QUALITY = {
   min: { dpr: 0.75, samples: 0, bloom: 0, lite: true, land: 4, shadow: 0, puffs: 2, trees: false, fx: 0.4, overlay: 1, fps: 60 },
   low: { dpr: 1, samples: 2, bloom: 3, lite: true, land: 2, shadow: 0, puffs: 4, trees: false, fx: 0.7, overlay: 1.5, fps: 60 },
   medium: { dpr: 1.5, samples: 4, bloom: 5, lite: false, land: 1, shadow: 0, puffs: 7, trees: true, fx: 1, overlay: 2, fps: 60 },
-  high: { dpr: 2, samples: 4, bloom: 5, lite: false, land: 1, shadow: 1024, puffs: 7, trees: true, fx: 1, overlay: 2, fps: 0 },
-  ultra: { dpr: 2, samples: 4, bloom: 5, lite: false, land: 1, shadow: 2048, puffs: 12, trees: true, fx: 1, overlay: 2, fps: 0 },
+  high: { dpr: 2, samples: 4, bloom: 5, lite: false, land: 1, shadow: 1024, puffs: 7, trees: true, rays: true, fx: 1, overlay: 2, fps: 0 },
+  ultra: { dpr: 2, samples: 4, bloom: 5, lite: false, land: 1, shadow: 2048, puffs: 12, trees: true, rays: true, fx: 1, overlay: 2, fps: 0 },
 };
 export const LEVELS = Object.keys(QUALITY);
 export const isLevel = (id) => LEVELS.includes(id);
